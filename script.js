@@ -428,7 +428,67 @@ class ActivityCard extends HTMLElement {
 
 customElements.define('activity-card', ActivityCard);
 
-// ── <activity-feed> ───────────────────────────────────────────────
+// ── Tab switcher ──────────────────────────────────────────────────
+class TabSwitcher extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+  }
+
+  connectedCallback() {
+    this.shadowRoot.innerHTML = /*html*/`
+      <link rel="stylesheet" href="styles.css">
+      <div class="tabs-container">
+        <div role="tablist" class="tabs">
+          <button role="tab" aria-selected="true" class="tab active" data-tab="all">
+            All Activity
+          </button>
+          <button role="tab" aria-selected="false" class="tab" data-tab="hiking">
+            Hiking
+          </button>
+          <button role="tab" aria-selected="false" class="tab" data-tab="cycling">
+            Cycling
+          </button>
+          <button role="tab" aria-selected="false" class="tab" data-tab="travel">
+            Travel
+          </button>
+        </div>
+      </div>
+    `;
+
+    const tabButtons = this.shadowRoot.querySelectorAll('[role="tab"]');
+    tabButtons.forEach(button => {
+      button.addEventListener('click', (e) => {
+        this._switchTab(e.currentTarget);
+      });
+    });
+  }
+
+  _switchTab(button) {
+    const previousTab = this.shadowRoot.querySelector('[role="tab"][aria-selected="true"]');
+    previousTab.setAttribute('aria-selected', 'false');
+    previousTab.classList.remove('active');
+
+    button.setAttribute('aria-selected', 'true');
+    button.classList.add('active');
+
+    const tabType = button.dataset.tab;
+
+    // Dispatch event for external listeners
+    this.dispatchEvent(new CustomEvent('tab-changed', {
+      detail: { tab: tabType },
+      bubbles: true,
+      composed: true
+    }));
+
+    // Update activity feed
+    document.querySelector('activity-feed')?.setAttribute('data-filter', tabType);
+  }
+}
+
+customElements.define('tab-switcher', TabSwitcher);
+
+// ── Tab switcher ──────────────────────────────────────────────────
 class ActivityFeed extends HTMLElement {
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
@@ -436,8 +496,31 @@ class ActivityFeed extends HTMLElement {
       <link rel="stylesheet" href="styles.css">
       <div class="feed"></div>
     `;
+    this._render();
+
+    // Watch for filter changes
+    const observer = new MutationObserver(() => this._render());
+    observer.observe(this, { attributes: true, attributeFilter: ['data-filter'] });
+  }
+
+  _getFilteredPosts() {
+    const filter = this.getAttribute('data-filter') || 'all';
+
+    if (filter === 'all') return POSTS;
+
+    return POSTS.filter(post => {
+      const activityLower = post.activity?.toLowerCase();
+      return activityLower === filter;
+    });
+  }
+
+  _render() {
+    const shadow = this.shadowRoot;
     const feed = shadow.querySelector('.feed');
-    for (const post of POSTS) {
+    feed.innerHTML = '';
+
+    const filtered = this._getFilteredPosts();
+    for (const post of filtered) {
       const card = document.createElement('activity-card');
       card.post = post;
       feed.appendChild(card);

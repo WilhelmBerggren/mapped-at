@@ -26,20 +26,40 @@
     --shadow-card: 0 1px 6px rgba(0, 0, 0, 0.4);
   }
 
-  .caption          { color: #a09890; }
-  .pill-green       { background: #1e3528; }
-  .pill-brown       { background: #2e1e10; }
-  .pill-teal        { background: #0e2428; }
-  .pill-gray        { background: #2a2826; color: #8a8480; }
+  .caption {
+    color: #a09890;
+  }
+  .pill-green {
+    background: #1e3528;
+  }
+  .pill-brown {
+    background: #2e1e10;
+  }
+  .pill-teal {
+    background: #0e2428;
+  }
+  .pill-gray {
+    background: #2a2826;
+    color: #8a8480;
+  }
 }
 
 /* ── Reset ──────────────────────────────────────────────────────── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
 body {
   background: var(--color-bg);
   color: var(--color-text-primary);
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   min-height: 100vh;
 }
 
@@ -83,7 +103,11 @@ body {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--color-accent-green), var(--color-accent-brown));
+  background: linear-gradient(
+    135deg,
+    var(--color-accent-green),
+    var(--color-accent-brown)
+  );
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -96,6 +120,68 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* ── Tabs ───────────────────────────────────────────────────────── */
+.tabs-container {
+  background: var(--color-card);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 56px;
+  z-index: 50;
+}
+
+.tabs {
+  max-width: var(--feed-max-width);
+  margin: 0 auto;
+  padding: 0 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.tab {
+  flex: 1;
+  padding: 12px 16px;
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.2s ease;
+  border-radius: 6px 6px 0 0;
+  letter-spacing: -0.3px;
+}
+
+.tab:hover {
+  color: var(--color-text-primary);
+  background: rgba(45, 45, 45, 0.04);
+}
+
+.tab[aria-selected="true"],
+.tab.active {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.tab[aria-selected="true"]::after,
+.tab.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--color-accent-green);
+  border-radius: 2px 2px 0 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab:hover {
+    background: rgba(240, 236, 228, 0.06);
+  }
 }
 
 /* ── Card shell ─────────────────────────────────────────────────── */
@@ -127,9 +213,16 @@ body {
   flex-shrink: 0;
 }
 
-.user-info { flex: 1; min-width: 0; }
+.user-info {
+  flex: 1;
+  min-width: 0;
+}
 
-.user-name { font-weight: 600; font-size: 14px; color: var(--color-text-primary); }
+.user-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
 
 .user-meta {
   font-size: 12px;
@@ -148,7 +241,11 @@ body {
   white-space: nowrap;
 }
 
-.distance span { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+.distance span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
 
 /* ── Activity type pills ────────────────────────────────────────── */
 .pill {
@@ -158,10 +255,22 @@ body {
   font-weight: 600;
   white-space: nowrap;
 }
-.pill-green  { background: #eef5f0; color: var(--color-accent-green); }
-.pill-brown  { background: #faf3ec; color: var(--color-accent-brown); }
-.pill-teal   { background: #ecf5f7; color: var(--color-accent-teal); }
-.pill-gray   { background: #f0f0f0; color: #666; }
+.pill-green {
+  background: #eef5f0;
+  color: var(--color-accent-green);
+}
+.pill-brown {
+  background: #faf3ec;
+  color: var(--color-accent-brown);
+}
+.pill-teal {
+  background: #ecf5f7;
+  color: var(--color-accent-teal);
+}
+.pill-gray {
+  background: #f0f0f0;
+  color: #666;
+}
 
 /* ── Activity map ───────────────────────────────────────────────── */
 .activity-map {
@@ -170,7 +279,9 @@ body {
 }
 
 /* ── Card body ──────────────────────────────────────────────────── */
-.card-body { padding: 12px 16px 14px; }
+.card-body {
+  padding: 12px 16px 14px;
+}
 
 .caption {
   font-size: 13px;
@@ -184,7 +295,10 @@ body {
   gap: 16px;
   flex-wrap: wrap;
 }
-.stats span { font-size: 12px; color: var(--color-text-secondary); }
+.stats span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
 
 /* ── Travel card cover ──────────────────────────────────────────── */
 .travel-cover {
@@ -214,16 +328,31 @@ body {
   margin-bottom: 10px;
 }
 
-.travel-author .avatar { width: 28px; height: 28px; font-size: 11px; }
+.travel-author .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
 
-.travel-author-name { font-weight: 600; font-size: 13px; color: var(--color-text-primary); }
+.travel-author-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
 
-.travel-author-meta { font-size: 11px; color: var(--color-text-secondary); }
+.travel-author-meta {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
 
 /* ── Responsive ─────────────────────────────────────────────────── */
 @media (max-width: 640px) {
-  .feed { padding: 16px 12px; }
-  .nav  { padding: 0 16px; }
+  .feed {
+    padding: 16px 12px;
+  }
+  .nav {
+    padding: 0 16px;
+  }
 }
 
 /* ── Login / Auth ───────────────────────────────────────────────── */
