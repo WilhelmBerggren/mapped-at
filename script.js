@@ -14,6 +14,7 @@ import {
   WebDidDocumentResolver,
   XrpcHandleResolver,
 } from '@atcute/identity-resolver';
+import { getRoute, navigate, onRouteChange } from './router.js';
 
 // ── ATProto OAuth configuration ───────────────────────────────────
 configureOAuth({
@@ -463,6 +464,58 @@ class AtprotoLogin extends HTMLElement {
 
 customElements.define('atproto-login', AtprotoLogin);
 
+// ── <app-root> ────────────────────────────────────────────────────
+// Reads the current route and renders the appropriate page component.
+// Subscribes to route changes and re-renders on each transition.
+class AppRoot extends HTMLElement {
+  connectedCallback() {
+    // Defer until all customElements.define calls in this module have run.
+    // Without this, PostDetail/TrailDetail aren't defined yet when _render()
+    // tries to create them, causing property setters to be missed on upgrade.
+    Promise.resolve().then(() => {
+      this._unsubscribe = onRouteChange(route => this._render(route));
+      this._render(getRoute());
+    });
+  }
+
+  disconnectedCallback() {
+    this._unsubscribe?.();
+  }
+
+  _render(route) {
+    this.innerHTML = '';
+
+    if (route.view === 'trail') {
+      const el = document.createElement('trail-detail');
+      el.trailId = route.id;
+      this.appendChild(el);
+      return;
+    }
+
+    if (route.view === 'post') {
+      const el = document.createElement('post-detail');
+      el.postId = route.id;
+      this.appendChild(el);
+      return;
+    }
+
+    // Default: tabs + feed or trails list
+    const tabs = document.createElement('tab-switcher');
+    this.appendChild(tabs);
+
+    if (route.view === 'feed') {
+      const feed = document.createElement('activity-feed');
+      if (route.filter) feed.setAttribute('data-filter', route.filter);
+      this.appendChild(feed);
+    } else {
+      // view === 'trails' (default)
+      this.appendChild(document.createElement('trails-list'));
+    }
+  }
+}
+
+customElements.define('app-root', AppRoot);
+
 // ── <app-nav> ─────────────────────────────────────────────────────
 class AppNav extends HTMLElement {
   connectedCallback() {
@@ -470,7 +523,7 @@ class AppNav extends HTMLElement {
     shadow.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       <nav class="nav">
-        <a class="nav-logo" href="#">
+        <a class="nav-logo" href=".">
           <div class="nav-logo-icon">🚵</div>
           mapped.at
         </a>
@@ -481,6 +534,42 @@ class AppNav extends HTMLElement {
 }
 
 customElements.define('app-nav', AppNav);
+
+// ── <post-detail> ────────────────────────────────────────────────
+// Detail page for a single post. Receives postId as a property.
+class PostDetail extends HTMLElement {
+  set postId(value) { this._postId = value; }
+
+  connectedCallback() {
+    const shadow = this.attachShadow({ mode: 'open' });
+    const post = getPosts().find(p => p.id === this._postId);
+
+    if (!post) {
+      shadow.innerHTML = /*html*/`
+        <link rel="stylesheet" href="styles.css">
+        <div class="detail-page">
+          <p class="not-found">Post not found.</p>
+        </div>
+      `;
+      return;
+    }
+
+    shadow.innerHTML = /*html*/`
+      <link rel="stylesheet" href="styles.css">
+      <div class="detail-page">
+        <button class="back-btn">← Back</button>
+      </div>
+    `;
+
+    const card = document.createElement('activity-card');
+    card.post = post;
+    shadow.querySelector('.detail-page').appendChild(card);
+
+    shadow.querySelector('.back-btn').addEventListener('click', () => history.back());
+  }
+}
+
+customElements.define('post-detail', PostDetail);
 
 // ── <activity-card> ───────────────────────────────────────────────
 // Usage: const el = document.createElement('activity-card');
@@ -546,6 +635,7 @@ class ActivityCard extends HTMLElement {
             ${showElevation ? `<span>📈 ${post.stats.elevation}m elev</span>` : ''}
             <span>📍 ${post.location?.name ?? '—'}</span>
           </div>
+          <a class="view-link" href="?view=post&id=${post.id}">View post →</a>
         </div>
       </div>
     `;
@@ -575,6 +665,7 @@ class ActivityCard extends HTMLElement {
             </div>
           </div>
           <p class="caption">${post.text ?? 'No description'}</p>
+          <a class="view-link" href="?view=post&id=${post.id}">View post →</a>
         </div>
       </div>
     `;
@@ -591,67 +682,81 @@ class TabSwitcher extends HTMLElement {
   }
 
   connectedCallback() {
+    const route = getRoute();
     this.shadowRoot.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       <div class="tabs-container">
         <div role="tablist" class="tabs">
-          <button role="tab" aria-selected="true" class="tab active" data-tab="trails">
-            Trails
-          </button>
-          <button role="tab" aria-selected="false" class="tab" data-tab="all">
-            All Activity
-          </button>
-          <button role="tab" aria-selected="false" class="tab" data-tab="hiking">
-            Hiking
-          </button>
-          <button role="tab" aria-selected="false" class="tab" data-tab="cycling">
-            Cycling
-          </button>
-          <button role="tab" aria-selected="false" class="tab" data-tab="other">
-            Other
-          </button>
+          <button role="tab" class="tab" data-view="trails" data-filter="">Trails</button>
+          <button role="tab" class="tab" data-view="feed"   data-filter="">All Activity</button>
+          <button role="tab" class="tab" data-view="feed"   data-filter="hiking">Hiking</button>
+          <button role="tab" class="tab" data-view="feed"   data-filter="cycling">Cycling</button>
+          <button role="tab" class="tab" data-view="feed"   data-filter="other">Other</button>
         </div>
       </div>
     `;
 
-    const tabButtons = this.shadowRoot.querySelectorAll('[role="tab"]');
-    tabButtons.forEach(button => {
-      button.addEventListener('click', (e) => {
-        this._switchTab(e.currentTarget);
+    this._updateActive(route);
+
+    this.shadowRoot.querySelectorAll('[role="tab"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const params = { view: btn.dataset.view };
+        if (btn.dataset.filter) params.filter = btn.dataset.filter;
+        navigate(params);
       });
     });
-
-    // Initialize with trails tab active
-    const trailsButton = this.shadowRoot.querySelector('[data-tab="trails"]');
-    this._switchTab(trailsButton);
   }
 
-  _switchTab(button) {
-    const previousTab = this.shadowRoot.querySelector('[role="tab"][aria-selected="true"]');
-    previousTab.setAttribute('aria-selected', 'false');
-    previousTab.classList.remove('active');
-
-    button.setAttribute('aria-selected', 'true');
-    button.classList.add('active');
-
-    const tabType = button.dataset.tab;
-
-    // Toggle visibility based on tab type
-    const activityFeed = document.querySelector('activity-feed');
-    const trailsList = document.querySelector('trails-list');
-
-    if (tabType === 'trails') {
-      if (activityFeed) activityFeed.classList.add('hidden');
-      if (trailsList) trailsList.classList.add('active');
-    } else {
-      if (activityFeed) activityFeed.classList.remove('hidden');
-      if (trailsList) trailsList.classList.remove('active');
-      if (activityFeed) activityFeed.setAttribute('data-filter', tabType);
-    }
+  _updateActive(route) {
+    const routeFilter = route.filter ?? '';
+    this.shadowRoot.querySelectorAll('[role="tab"]').forEach(btn => {
+      const isActive =
+        btn.dataset.view === route.view &&
+        btn.dataset.filter === routeFilter;
+      btn.setAttribute('aria-selected', String(isActive));
+      btn.classList.toggle('active', isActive);
+    });
   }
 }
 
 customElements.define('tab-switcher', TabSwitcher);
+
+// ── <trail-detail> ───────────────────────────────────────────────
+// Detail page for a single trail. Receives trailId as a property.
+class TrailDetail extends HTMLElement {
+  set trailId(value) { this._trailId = value; }
+
+  connectedCallback() {
+    const shadow = this.attachShadow({ mode: 'open' });
+    const trail = getTrails()[this._trailId];
+
+    if (!trail) {
+      shadow.innerHTML = /*html*/`
+        <link rel="stylesheet" href="styles.css">
+        <div class="detail-page">
+          <p class="not-found">Trail not found.</p>
+        </div>
+      `;
+      return;
+    }
+
+    shadow.innerHTML = /*html*/`
+      <link rel="stylesheet" href="styles.css">
+      <div class="detail-page">
+        <button class="back-btn">← Back</button>
+      </div>
+    `;
+
+    const card = document.createElement('trail-card');
+    card.trail = trail;
+    card.trailKey = this._trailId;
+    shadow.querySelector('.detail-page').appendChild(card);
+
+    shadow.querySelector('.back-btn').addEventListener('click', () => history.back());
+  }
+}
+
+customElements.define('trail-detail', TrailDetail);
 
 // ── <trail-card> ────────────────────────────────────────────────
 class TrailCard extends HTMLElement {
@@ -688,7 +793,7 @@ class TrailCard extends HTMLElement {
         <div class="trail-map"></div>
         <div class="card-body">
           <div class="trail-info">
-            <span>${this._getTrailType(this._trail)}</span>
+            <a class="view-link" href="?view=trail&id=${this._trailKey}">View trail →</a>
           </div>
         </div>
       </div>
@@ -712,7 +817,7 @@ class TrailCard extends HTMLElement {
       const layer = new GeoJSON(this._trail.geo, {
         style: { color: '#4a7c59', weight: 3, opacity: 0.85 },
         pointToLayer: (feature, latlng) => {
-          return L.circleMarker(latlng, {
+          return L.circleMarker?.(latlng, {
             radius: 6,
             fillColor: '#4a7c59',
             color: '#fff',
@@ -724,13 +829,6 @@ class TrailCard extends HTMLElement {
       }).addTo(lMap);
       lMap.fitBounds(layer.getBounds(), { maxZoom: 12, padding: [16, 16] });
     });
-  }
-
-  _getTrailType(trail) {
-    const geometry = trail.geo?.geometry?.type;
-    if (geometry === 'LineString') return '📍 Route';
-    if (geometry === 'Point') return '📍 Location';
-    return '📍 Trail';
   }
 }
 

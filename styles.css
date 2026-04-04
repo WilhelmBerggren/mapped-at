@@ -348,7 +348,7 @@ activity-feed.hidden {
 
 .caption {
   font-size: 13px;
-  color: #555;
+  color: var(--color-text-primary);
   line-height: 1.5;
   margin-bottom: 10px;
 }
@@ -430,10 +430,6 @@ atproto-login {
 
 /* trails-list custom element styling */
 trails-list {
-  display: none;
-}
-
-trails-list.active {
   display: block;
 }
 
@@ -586,4 +582,44 @@ activity-feed.hidden {
 .login-logout-btn:hover {
   background: var(--color-border);
   color: var(--color-text-primary);
+}
+
+/* ── Detail pages ─────────────────────────────────────────────── */
+.detail-page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.back-btn {
+  background: none;
+  border: none;
+  color: var(--color-text-secondary, #666);
+  cursor: pointer;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+  padding: 0;
+}
+
+.back-btn:hover {
+  color: var(--color-text-primary, #222);
+}
+
+.not-found {
+  color: var(--color-text-secondary, #666);
+  text-align: center;
+  margin-top: 2rem;
+}
+
+/* ── Card view links ──────────────────────────────────────────── */
+.view-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary, #666);
+  text-decoration: none;
+}
+
+.view-link:hover {
+  text-decoration: underline;
 }
