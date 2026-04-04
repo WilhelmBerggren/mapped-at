@@ -20,8 +20,8 @@ import { getLocations, getTrails, getPosts } from './data.js';
 // ── ATProto OAuth configuration ───────────────────────────────────
 configureOAuth({
   metadata: {
-    client_id: 'https://wilb.tngl.io/oauth-client-metadata.json',
-    redirect_uri: 'https://wilb.tngl.io',
+    client_id: 'https://mapped.tngl.io/oauth-client-metadata.json',
+    redirect_uri: 'https://mapped.tngl.io',
   },
   identityResolver: new LocalActorResolver({
     handleResolver: new XrpcHandleResolver({
