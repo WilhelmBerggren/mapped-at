@@ -1,0 +1,218 @@
+/* ── Custom properties ──────────────────────────────────────────── */
+:root {
+  --color-bg: #f7f4ef;
+  --color-card: #fff;
+  --color-border: #e8e3da;
+  --color-text-primary: #2d2d2d;
+  --color-text-secondary: #999;
+  --color-accent-green: #4a7c59;
+  --color-accent-brown: #8b5e3c;
+  --color-accent-teal: #2e7d8a;
+  --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.07);
+  --radius-card: 12px;
+  --feed-max-width: 600px;
+}
+
+/* Dark mode stub — not implemented in this phase */
+@media (prefers-color-scheme: dark) {}
+
+/* ── Reset ──────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+}
+
+/* ── Nav ────────────────────────────────────────────────────────── */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--color-card);
+  border-bottom: 1px solid var(--color-border);
+  height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+}
+
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.3px;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.nav-logo-icon {
+  width: 28px;
+  height: 28px;
+  background: var(--color-accent-green);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.nav-avatar {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-accent-green), var(--color-accent-brown));
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ── Feed ───────────────────────────────────────────────────────── */
+.feed {
+  max-width: var(--feed-max-width);
+  margin: 0 auto;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ── Card shell ─────────────────────────────────────────────────── */
+.card {
+  background: var(--color-card);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+/* ── Card header (activity posts) ───────────────────────────────── */
+.card-header {
+  padding: 14px 16px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.user-info { flex: 1; min-width: 0; }
+
+.user-name { font-weight: 600; font-size: 14px; color: var(--color-text-primary); }
+
+.user-meta {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.distance {
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.distance span { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+
+/* ── Activity type pills ────────────────────────────────────────── */
+.pill {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pill-green  { background: #eef5f0; color: var(--color-accent-green); }
+.pill-brown  { background: #faf3ec; color: var(--color-accent-brown); }
+.pill-teal   { background: #ecf5f7; color: var(--color-accent-teal); }
+.pill-gray   { background: #f0f0f0; color: #666; }
+
+/* ── Map placeholder ────────────────────────────────────────────── */
+.map-placeholder {
+  background: var(--color-border);
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #a09890;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+/* ── Card body ──────────────────────────────────────────────────── */
+.card-body { padding: 12px 16px 14px; }
+
+.caption {
+  font-size: 13px;
+  color: #555;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+.stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.stats span { font-size: 12px; color: var(--color-text-secondary); }
+
+/* ── Travel card cover ──────────────────────────────────────────── */
+.travel-cover {
+  height: 160px;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px 16px;
+}
+
+.travel-cover-location {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+
+.travel-cover-title {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* ── Travel card author row ─────────────────────────────────────── */
+.travel-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.travel-author .avatar { width: 28px; height: 28px; font-size: 11px; }
+
+.travel-author-name { font-weight: 600; font-size: 13px; color: var(--color-text-primary); }
+
+.travel-author-meta { font-size: 11px; color: var(--color-text-secondary); }
+
+/* ── Responsive ─────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .feed { padding: 16px 12px; }
+  .nav  { padding: 0 16px; }
+}
