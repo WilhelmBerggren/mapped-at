@@ -60,9 +60,11 @@ function getLocations() {
 
 // Trails (at.mapped.test.trail records)
 function getTrails() {
+  const activityTypes = getActivityTypes();
   return {
     blueRidgeTrail: {
       name: 'Blue Ridge Trail',
+      activityType: activityTypes.hiking,
       geo: {
         type: 'Feature',
         geometry: {
@@ -79,6 +81,7 @@ function getTrails() {
     },
     alpeHuezRoute: {
       name: "Alpe d'Huez Route",
+      activityType: activityTypes.cycling,
       geo: {
         type: 'Feature',
         geometry: {
@@ -96,6 +99,7 @@ function getTrails() {
     },
     pugetSoundRoute: {
       name: 'Puget Sound Route',
+      activityType: activityTypes.kayaking,
       geo: {
         type: 'Feature',
         geometry: {
@@ -112,6 +116,7 @@ function getTrails() {
     },
     shenandoahTrail: {
       name: 'Shenandoah Trail',
+      activityType: activityTypes.running,
       geo: {
         type: 'Feature',
         geometry: {
@@ -128,6 +133,7 @@ function getTrails() {
     },
     olympicRoute: {
       name: 'Olympic Route',
+      activityType: activityTypes.hiking,
       geo: {
         type: 'Feature',
         geometry: {
@@ -673,7 +679,12 @@ class TrailCard extends HTMLElement {
       <link rel="stylesheet" href="styles.css">
       <link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-alpha.1/dist/leaflet.css">
       <div class="card">
-        <div class="trail-title">${this._trail.name || 'Unknown Trail'}</div>
+        <div class="card-header">
+          <div class="trail-header-content">
+            <div class="trail-title">${this._trail.name || 'Unknown Trail'}</div>
+            ${this._trail.activityType ? `<span class="pill ${getPillConfig(this._trail.activityType.name).cls}">${this._trail.activityType.name}</span>` : ''}
+          </div>
+        </div>
         <div class="trail-map"></div>
         <div class="card-body">
           <div class="trail-info">
