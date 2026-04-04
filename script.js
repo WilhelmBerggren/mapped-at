@@ -34,99 +34,164 @@ configureOAuth({
   }),
 });
 
-// ── Placeholder data ──────────────────────────────────────────────
-const POSTS = [
-  {
-    id: '1',
-    type: 'activity',
-    user: { name: 'Sam K.', initials: 'SK', color: '#4a7c59' },
-    activity: 'Hiking',
-    location: 'Blue Ridge, VA',
-    timestamp: new Date(Date.now() - 5 * 3600 * 1000),
-    caption: 'Perfect morning on the ridge trail. The fog was rolling in just as I reached the summit.',
-    stats: { distance: 12.4, duration: '3h 42m', elevation: 480 },
-    geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-80.02, 37.17] } },
-  },
-  {
-    id: '2',
-    type: 'activity',
-    user: { name: 'Alex R.', initials: 'AR', color: '#8b5e3c' },
-    activity: 'Cycling',
-    location: "Alpe d'Huez, FR",
-    timestamp: new Date(Date.now() - 26 * 3600 * 1000),
-    caption: null,
-    stats: { distance: 62.4, duration: '2h 18m', elevation: 820 },
-    geo: {
-      type: 'Feature', geometry: {
-        type: 'LineString', coordinates: [
-          [6.027, 45.055],
-          [6.034, 45.061],
-          [6.042, 45.067],
-          [6.051, 45.073],
-          [6.060, 45.080],
-          [6.071, 45.091],
-        ]
-      }
+// ── Test data ─────────────────────────────────────────────────────
+// Activity types (at.mapped.test.activityType records)
+function getActivityTypes() {
+  return {
+    hiking: { name: 'Hiking', description: 'Walking in natural terrain' },
+    running: { name: 'Running', description: 'Running on trails or roads' },
+    cycling: { name: 'Cycling', description: 'Riding a bicycle' },
+    kayaking: { name: 'Kayaking', description: 'Paddling in water' },
+  };
+}
+
+// Locations (at.mapped.test.location records)
+function getLocations() {
+  return {
+    blueRidge: { name: 'Blue Ridge, VA', geo: { type: 'Point', coordinates: [-80.02, 37.17] } },
+    alpeHuez: { name: "Alpe d'Huez, FR", geo: { type: 'Point', coordinates: [6.052, 45.073] } },
+    torresdelPaine: { name: 'Torres del Paine, Chile', geo: { type: 'Point', coordinates: [-72.95, -51.00] } },
+    pugetSound: { name: 'Puget Sound, WA', geo: { type: 'Point', coordinates: [-122.42, 47.65] } },
+    shenandoah: { name: 'Shenandoah NP, VA', geo: { type: 'Point', coordinates: [-78.35, 38.53] } },
+    dolomites: { name: 'Dolomites, Italy', geo: { type: 'Point', coordinates: [12.31, 46.41] } },
+    olympicNP: { name: 'Olympic NP, WA', geo: { type: 'Point', coordinates: [-123.60, 47.80] } },
+  };
+}
+
+// Trails (at.mapped.test.trail records)
+function getTrails() {
+  return {
+    blueRidgeTrail: {
+      geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-80.02, 37.17] } },
     },
-  },
-  {
-    id: '3',
-    type: 'travel',
-    user: { name: 'Maria L.', initials: 'ML', color: '#6b8f71' },
-    activity: 'Travel',
-    location: 'Torres del Paine, Chile',
-    timestamp: new Date(Date.now() - 3 * 24 * 3600 * 1000),
-    caption: 'Woke up to frost on the tent and an absolutely still lake. The kind of morning that makes you forget what day it is.',
-    coverColor: '#4a7c59',
-    tripTitle: 'Week 2 in Patagonia',
-    stats: null,
-  },
-  {
-    id: '4',
-    type: 'activity',
-    user: { name: 'Jordan P.', initials: 'JP', color: '#2e7d8a' },
-    activity: 'Kayaking',
-    location: 'Puget Sound, WA',
-    timestamp: new Date(Date.now() - 2 * 24 * 3600 * 1000),
-    caption: 'Spotted a seal colony on the eastern shore. Paddled for 3 hours without checking my phone once.',
-    stats: { distance: 18.2, duration: '3h 05m', elevation: 0 },
-    geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-122.42, 47.65] } },
-  },
-  {
-    id: '5',
-    type: 'activity',
-    user: { name: 'Sam K.', initials: 'SK', color: '#4a7c59' },
-    activity: 'Running',
-    location: 'Shenandoah NP, VA',
-    timestamp: new Date(Date.now() - 4 * 24 * 3600 * 1000),
-    caption: null,
-    stats: { distance: 9.2, duration: '52m', elevation: 320 },
-    geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-78.35, 38.53] } },
-  },
-  {
-    id: '6',
-    type: 'travel',
-    user: { name: 'Alex R.', initials: 'AR', color: '#8b5e3c' },
-    activity: 'Travel',
-    location: 'Dolomites, Italy',
-    timestamp: new Date(Date.now() - 7 * 24 * 3600 * 1000),
-    caption: 'Three passes in two days. My legs are destroyed but the views were worth every metre of climbing.',
-    coverColor: '#5a6e8a',
-    tripTitle: 'Dolomites Traverse',
-    stats: null,
-  },
-  {
-    id: '7',
-    type: 'activity',
-    user: { name: 'Jordan P.', initials: 'JP', color: '#2e7d8a' },
-    activity: 'Hiking',
-    location: 'Olympic NP, WA',
-    timestamp: new Date(Date.now() - 9 * 24 * 3600 * 1000),
-    caption: 'Hoh Rainforest to Hurricane Ridge in one push. Absolutely brutal. Would do again.',
-    stats: { distance: 28.7, duration: '9h 15m', elevation: 1240 },
-    geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-123.60, 47.80] } },
-  },
-];
+    alpeHuezRoute: {
+      geo: {
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [6.027, 45.055],
+            [6.034, 45.061],
+            [6.042, 45.067],
+            [6.051, 45.073],
+            [6.060, 45.080],
+            [6.071, 45.091],
+          ],
+        },
+      },
+    },
+    pugetSoundRoute: {
+      geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-122.42, 47.65] } },
+    },
+    shenandoahTrail: {
+      geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-78.35, 38.53] } },
+    },
+    olympicRoute: {
+      geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-123.60, 47.80] } },
+    },
+  };
+}
+
+// Posts (at.mapped.test.post records)
+function getPosts() {
+  const activityTypes = getActivityTypes();
+  const locations = getLocations();
+  const trails = getTrails();
+
+  return [
+    {
+      id: '1',
+      uri: 'at://did:plc:samk/at.mapped.test.post/1',
+      cid: 'bafy1',
+      author: { name: 'Sam K.', initials: 'SK' },
+      title: 'Ridge Trail Summit',
+      text: 'Perfect morning on the ridge trail. The fog was rolling in just as I reached the summit.',
+      timestamp: new Date(Date.now() - 5 * 3600 * 1000),
+      activityType: activityTypes.hiking,
+      location: locations.blueRidge,
+      trail: trails.blueRidgeTrail,
+      stats: { distance: 12.4, duration: 222, elevation: 480 },
+    },
+    {
+      id: '2',
+      uri: 'at://did:plc:alexr/at.mapped.test.post/2',
+      cid: 'bafy2',
+      author: { name: 'Alex R.', initials: 'AR' },
+      title: 'Alpe d\'Huez Climb',
+      text: null,
+      timestamp: new Date(Date.now() - 26 * 3600 * 1000),
+      activityType: activityTypes.cycling,
+      location: locations.alpeHuez,
+      trail: trails.alpeHuezRoute,
+      stats: { distance: 62.4, duration: 138, elevation: 820 },
+    },
+    {
+      id: '3',
+      uri: 'at://did:plc:maria/at.mapped.test.post/3',
+      cid: 'bafy3',
+      author: { name: 'Maria L.', initials: 'ML' },
+      title: 'Week 2 in Patagonia',
+      text: 'Woke up to frost on the tent and an absolutely still lake. The kind of morning that makes you forget what day it is.',
+      timestamp: new Date(Date.now() - 3 * 24 * 3600 * 1000),
+      activityType: null, // Travel post (no activity type)
+      location: locations.torresdelPaine,
+      trail: null,
+      stats: null,
+    },
+    {
+      id: '4',
+      uri: 'at://did:plc:jordanp/at.mapped.test.post/4',
+      cid: 'bafy4',
+      author: { name: 'Jordan P.', initials: 'JP' },
+      title: 'Seal Colony Paddle',
+      text: 'Spotted a seal colony on the eastern shore. Paddled for 3 hours without checking my phone once.',
+      timestamp: new Date(Date.now() - 2 * 24 * 3600 * 1000),
+      activityType: activityTypes.kayaking,
+      location: locations.pugetSound,
+      trail: trails.pugetSoundRoute,
+      stats: { distance: 18.2, duration: 185, elevation: 0 },
+    },
+    {
+      id: '5',
+      uri: 'at://did:plc:samk/at.mapped.test.post/5',
+      cid: 'bafy5',
+      author: { name: 'Sam K.', initials: 'SK' },
+      title: 'Shenandoah Run',
+      text: null,
+      timestamp: new Date(Date.now() - 4 * 24 * 3600 * 1000),
+      activityType: activityTypes.running,
+      location: locations.shenandoah,
+      trail: trails.shenandoahTrail,
+      stats: { distance: 9.2, duration: 52, elevation: 320 },
+    },
+    {
+      id: '6',
+      uri: 'at://did:plc:alexr/at.mapped.test.post/6',
+      cid: 'bafy6',
+      author: { name: 'Alex R.', initials: 'AR' },
+      title: 'Dolomites Traverse',
+      text: 'Three passes in two days. My legs are destroyed but the views were worth every metre of climbing.',
+      timestamp: new Date(Date.now() - 7 * 24 * 3600 * 1000),
+      activityType: null, // Travel post
+      location: locations.dolomites,
+      trail: null,
+      stats: null,
+    },
+    {
+      id: '7',
+      uri: 'at://did:plc:jordanp/at.mapped.test.post/7',
+      cid: 'bafy7',
+      author: { name: 'Jordan P.', initials: 'JP' },
+      title: 'Olympic Ridge Push',
+      text: 'Hoh Rainforest to Hurricane Ridge in one push. Absolutely brutal. Would do again.',
+      timestamp: new Date(Date.now() - 9 * 24 * 3600 * 1000),
+      activityType: activityTypes.hiking,
+      location: locations.olympicNP,
+      trail: trails.olympicRoute,
+      stats: { distance: 28.7, duration: 555, elevation: 1240 },
+    },
+  ];
+}
 
 // ── relativeTime helper ───────────────────────────────────────────
 // Uses Intl.RelativeTimeFormat to produce "5 hours ago", "yesterday", etc.
@@ -151,12 +216,34 @@ function relativeTime(date) {
 
 // ── Activity type pill configuration ─────────────────────────────
 const PILL_CONFIG = {
-  Hiking: { emoji: '🥾', cls: 'pill-green' },
-  Running: { emoji: '🏃', cls: 'pill-green' },
-  Cycling: { emoji: '🚴', cls: 'pill-brown' },
-  Kayaking: { emoji: '🛶', cls: 'pill-teal' },
-  Travel: { emoji: '✈️', cls: 'pill-gray' },
+  'Hiking': { cls: 'pill-green' },
+  'Running': { cls: 'pill-green' },
+  'Cycling': { cls: 'pill-brown' },
+  'Kayaking': { cls: 'pill-teal' },
 };
+
+function getPillConfig(activityName) {
+  return PILL_CONFIG[activityName] ?? { cls: 'pill-gray' };
+}
+
+// Generate a consistent color based on a string (author name or activity type)
+function getColorForString(str) {
+  if (!str) return '#999999';
+  const hash = str.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  const hue = hash % 360;
+  return `hsl(${hue}, 65%, 50%)`;
+}
+
+// Format duration in minutes to a readable string (e.g., "3h 42m")
+function formatDuration(minutes) {
+  if (!minutes || minutes <= 0) return '—';
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours > 0) {
+    return `${hours}h ${mins.toString().padStart(2, '0')}m`;
+  }
+  return `${mins}m`;
+}
 
 // ── <atproto-login> ───────────────────────────────────────────────
 class AtprotoLogin extends HTMLElement {
@@ -345,13 +432,13 @@ class ActivityCard extends HTMLElement {
 
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
-    const isActivity = this._post.type !== 'travel';
+    const isActivity = this._post.activityType !== null;
     shadow.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       ${isActivity ? '<link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-alpha.1/dist/leaflet.css">' : ''}
       ${isActivity ? this._renderActivity(this._post) : this._renderTravel(this._post)}
     `;
-    if (isActivity && this._post.geo) {
+    if (isActivity && this._post.trail) {
       const mapEl = shadow.querySelector('.activity-map');
       requestAnimationFrame(() => {
         const lMap = new L.Map(mapEl, {
@@ -364,7 +451,7 @@ class ActivityCard extends HTMLElement {
           maxZoom: 19,
           attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(lMap);
-        const layer = new GeoJSON(this._post.geo, {
+        const layer = new GeoJSON(this._post.trail.geo, {
           style: { color: '#4a7c59', weight: 3, opacity: 0.85 },
         }).addTo(lMap);
         lMap.fitBounds(layer.getBounds(), { maxZoom: 12, padding: [16, 16] });
@@ -373,28 +460,32 @@ class ActivityCard extends HTMLElement {
   }
 
   _renderActivity(post) {
-    const pill = PILL_CONFIG[post.activity] ?? PILL_CONFIG.Travel;
-    const showElevation = post.stats.elevation > 0;
+    const activityName = post.activityType?.name || 'Activity';
+    const pill = getPillConfig(activityName);
+    const showElevation = post.stats?.elevation > 0;
+    const avatarColor = getColorForString(post.author.name);
+    const title = post.title || `${activityName} Activity`;
     return /*html*/`
       <div class="card">
         <div class="card-header">
-          <div class="avatar" style="background:${post.user.color}">${post.user.initials}</div>
+          <div class="avatar" style="background:${avatarColor}">${post.author.initials}</div>
           <div class="user-info">
-            <div class="user-name">${post.user.name}</div>
+            <div class="user-name">${post.author.name}</div>
             <div class="user-meta">
-              <span class="pill ${pill.cls}">${pill.emoji} ${post.activity}</span>
+              <span class="pill ${pill.cls}">${activityName}</span>
               <span>· ${relativeTime(post.timestamp)}</span>
             </div>
           </div>
-          <div class="distance">${post.stats.distance} <span>km</span></div>
+          <div class="distance">${post.stats?.distance ?? '—'} <span>km</span></div>
         </div>
+        <div class="activity-title">${title}</div>
         <div class="activity-map"></div>
         <div class="card-body">
-          ${post.caption ? `<p class="caption">${post.caption}</p>` : ''}
+          ${post.text ? `<p class="caption">${post.text}</p>` : ''}
           <div class="stats">
-            <span>⏱ ${post.stats.duration}</span>
+            <span>⏱ ${formatDuration(post.stats?.duration)}</span>
             ${showElevation ? `<span>📈 ${post.stats.elevation}m elev</span>` : ''}
-            <span>📍 ${post.location}</span>
+            <span>📍 ${post.location?.name ?? '—'}</span>
           </div>
         </div>
       </div>
@@ -402,24 +493,29 @@ class ActivityCard extends HTMLElement {
   }
 
   _renderTravel(post) {
-    const bg = `linear-gradient(to bottom, ${post.coverColor}88, ${post.coverColor})`;
+    // Generate a color based on location name
+    const locationName = post.location?.name ?? 'Other';
+    const bgColor = getColorForString(locationName);
+    const bg = `linear-gradient(to bottom, ${bgColor}88, ${bgColor})`;
+    const avatarColor = getColorForString(post.author.name);
+
     return /*html*/`
       <div class="card">
         <div class="travel-cover" style="background:${bg}">
           <div>
-            <div class="travel-cover-location">📍 ${post.location}</div>
-            <div class="travel-cover-title">${post.tripTitle}</div>
+            <div class="travel-cover-location">📍 ${post.location?.name ?? 'Travel'}</div>
+            <div class="travel-cover-title">${post.title ?? 'Travel'}</div>
           </div>
         </div>
         <div class="card-body">
           <div class="travel-author">
-            <div class="avatar" style="background:${post.user.color}">${post.user.initials}</div>
+            <div class="avatar" style="background:${avatarColor}">${post.author.initials}</div>
             <div>
-              <div class="travel-author-name">${post.user.name}</div>
+              <div class="travel-author-name">${post.author.name}</div>
               <div class="travel-author-meta">Travel · ${relativeTime(post.timestamp)}</div>
             </div>
           </div>
-          <p class="caption">${post.caption}</p>
+          <p class="caption">${post.text ?? 'No description'}</p>
         </div>
       </div>
     `;
@@ -449,8 +545,8 @@ class TabSwitcher extends HTMLElement {
           <button role="tab" aria-selected="false" class="tab" data-tab="cycling">
             Cycling
           </button>
-          <button role="tab" aria-selected="false" class="tab" data-tab="travel">
-            Travel
+          <button role="tab" aria-selected="false" class="tab" data-tab="other">
+            Other
           </button>
         </div>
       </div>
@@ -473,13 +569,6 @@ class TabSwitcher extends HTMLElement {
     button.classList.add('active');
 
     const tabType = button.dataset.tab;
-
-    // Dispatch event for external listeners
-    this.dispatchEvent(new CustomEvent('tab-changed', {
-      detail: { tab: tabType },
-      bubbles: true,
-      composed: true
-    }));
 
     // Update activity feed
     document.querySelector('activity-feed')?.setAttribute('data-filter', tabType);
@@ -506,11 +595,14 @@ class ActivityFeed extends HTMLElement {
   _getFilteredPosts() {
     const filter = this.getAttribute('data-filter') || 'all';
 
-    if (filter === 'all') return POSTS;
+    if (filter === 'all') return getPosts();
+    if (filter === 'other') return getPosts().filter(post => post.activityType === null);
 
-    return POSTS.filter(post => {
-      const activityLower = post.activity?.toLowerCase();
-      return activityLower === filter;
+    // For specific activity filters, check the activity type name
+    return getPosts().filter(post => {
+      if (post.activityType === null) return false;
+      const activityNameLower = post.activityType.name?.toLowerCase();
+      return activityNameLower === filter;
     });
   }
 
