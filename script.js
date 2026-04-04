@@ -1,4 +1,38 @@
 import L, { GeoJSON } from 'leaflet';
+import {
+  configureOAuth,
+  createAuthorizationUrl,
+  finalizeAuthorization,
+  getSession,
+  deleteStoredSession,
+  OAuthUserAgent,
+} from '@atcute/oauth-browser-client';
+import {
+  CompositeDidDocumentResolver,
+  LocalActorResolver,
+  PlcDidDocumentResolver,
+  WebDidDocumentResolver,
+  XrpcHandleResolver,
+} from '@atcute/identity-resolver';
+
+// ── ATProto OAuth configuration ───────────────────────────────────
+configureOAuth({
+  metadata: {
+    client_id: 'https://wilb.tngl.io/oauth-client-metadata.json',
+    redirect_uri: 'https://wilb.tngl.io',
+  },
+  identityResolver: new LocalActorResolver({
+    handleResolver: new XrpcHandleResolver({
+      serviceUrl: 'https://public.api.bsky.app',
+    }),
+    didDocumentResolver: new CompositeDidDocumentResolver({
+      methods: {
+        plc: new PlcDidDocumentResolver(),
+        web: new WebDidDocumentResolver(),
+      },
+    }),
+  }),
+});
 
 // ── Placeholder data ──────────────────────────────────────────────
 const POSTS = [
@@ -124,6 +158,165 @@ const PILL_CONFIG = {
   Travel: { emoji: '✈️', cls: 'pill-gray' },
 };
 
+// ── <atproto-login> ───────────────────────────────────────────────
+class AtprotoLogin extends HTMLElement {
+  _handle = null; // null = logged out; handle string = logged in
+
+  connectedCallback() {
+    this.attachShadow({ mode: 'open' });
+    this._render();
+    this._init();
+  }
+
+  // ── Rendering ────────────────────────────────────────────────────
+
+  _render() {
+    this.shadowRoot.innerHTML = /*html*/`
+      <link rel="stylesheet" href="styles.css">
+      ${this._handle
+        ? `<button class="login-handle">@${this._handle}</button>`
+        : `<button class="login-btn">Sign in</button>`
+      }
+      <dialog class="login-dialog">
+        ${this._handle ? /*html*/`
+          <div class="login-logout">
+            <p class="login-logout-handle">@${this._handle}</p>
+            <button class="login-logout-btn">Sign out</button>
+          </div>
+        ` : /*html*/`
+          <form>
+            <h2>Sign in</h2>
+            <label>
+              Handle
+              <input name="handle" type="text" placeholder="you.bsky.social"
+                     autocomplete="username" spellcheck="false" autofocus>
+            </label>
+            <button type="submit" class="login-dialog-submit">Continue</button>
+            <p class="login-error"></p>
+          </form>
+        `}
+      </dialog>
+    `;
+    this._attachListeners();
+    if (!this._handle) {
+      this.shadowRoot.querySelector('input[name="handle"]')?.focus();
+    }
+  }
+
+  // ── Event wiring ─────────────────────────────────────────────────
+
+  _attachListeners() {
+    const dialog = this.shadowRoot.querySelector('dialog');
+
+    this.shadowRoot.querySelector(this._handle ? '.login-handle' : '.login-btn')
+      .addEventListener('click', () => dialog.showModal());
+
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+
+    if (this._handle) {
+      this.shadowRoot.querySelector('.login-logout-btn')
+        .addEventListener('click', () => this._logout());
+    } else {
+      const form = this.shadowRoot.querySelector('form');
+      const errorEl = this.shadowRoot.querySelector('.login-error');
+
+      dialog.addEventListener('close', () => {
+        errorEl.style.display = 'none';
+        errorEl.textContent = '';
+        form.reset();
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const identifier = form.handle.value.trim().replace(/^@/, '');
+        const submitBtn = form.querySelector('.login-dialog-submit');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Redirecting…';
+        errorEl.style.display = 'none';
+        try {
+          sessionStorage.setItem('atproto-pending-handle', identifier);
+          const authUrl = await createAuthorizationUrl({
+            target: { type: 'account', identifier },
+            scope: 'atproto',
+          });
+          await new Promise(r => setTimeout(r, 200));
+          window.location.assign(authUrl);
+        } catch (err) {
+          sessionStorage.removeItem('atproto-pending-handle');
+          errorEl.textContent = err.message ?? 'Authorization failed';
+          errorEl.style.display = 'block';
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Continue';
+        }
+      });
+    }
+  }
+
+  // ── Auth ─────────────────────────────────────────────────────────
+
+  async _init() {
+    const params = new URLSearchParams(location.hash.slice(1));
+
+    if (params.has('code') && params.has('state')) {
+      // Returning from OAuth authorization server
+      history.replaceState(null, '', location.pathname + location.search);
+      try {
+        const { session } = await finalizeAuthorization(params);
+        const did = session.info.sub;
+        const handle = sessionStorage.getItem('atproto-pending-handle') ?? did;
+        sessionStorage.removeItem('atproto-pending-handle');
+        localStorage.setItem('atproto-did', did);
+        localStorage.setItem('atproto-handle', handle);
+        this._handle = handle;
+        this._render();
+      } catch (err) {
+        // Finalization failed — show error in the login dialog
+        this._render();
+        const errorEl = this.shadowRoot.querySelector('.login-error');
+        if (errorEl) {
+          errorEl.textContent = err.message ?? 'Authorization failed';
+          errorEl.style.display = 'block';
+          this.shadowRoot.querySelector('dialog').showModal();
+        }
+      }
+      return;
+    }
+
+    // Resume existing session
+    const did = localStorage.getItem('atproto-did');
+    if (!did) return;
+    try {
+      await getSession(did, { allowStale: true });
+      this._handle = localStorage.getItem('atproto-handle') ?? did;
+      this._render();
+    } catch {
+      localStorage.removeItem('atproto-did');
+      localStorage.removeItem('atproto-handle');
+    }
+  }
+
+  async _logout() {
+    const did = localStorage.getItem('atproto-did');
+    const btn = this.shadowRoot.querySelector('.login-logout-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Signing out…'; }
+    try {
+      const session = await getSession(did, { allowStale: true });
+      const agent = new OAuthUserAgent(session);
+      await agent.signOut();
+    } catch {
+      if (did) deleteStoredSession(did);
+    }
+    localStorage.removeItem('atproto-did');
+    localStorage.removeItem('atproto-handle');
+    this._handle = null;
+    this._render();
+  }
+}
+
+customElements.define('atproto-login', AtprotoLogin);
+
 // ── <app-nav> ─────────────────────────────────────────────────────
 class AppNav extends HTMLElement {
   connectedCallback() {
@@ -135,7 +328,7 @@ class AppNav extends HTMLElement {
           <div class="nav-logo-icon">🚵</div>
           mapped.at
         </a>
-        <div class="nav-avatar" title="Profile"></div>
+        <atproto-login></atproto-login>
       </nav>
     `;
   }

@@ -225,3 +225,160 @@ body {
   .feed { padding: 16px 12px; }
   .nav  { padding: 0 16px; }
 }
+
+/* ── Login / Auth ───────────────────────────────────────────────── */
+
+/* Host element positioning inside <app-nav>'s flex row */
+atproto-login {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* "Sign in" button (logged-out state) */
+.login-btn {
+  background: none;
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-family: inherit;
+}
+
+.login-btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-border);
+}
+
+/* Handle display (logged-in state) */
+.login-handle {
+  background: none;
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-family: inherit;
+}
+
+.login-handle:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+/* Modal dialog */
+.login-dialog {
+  border: none;
+  border-radius: var(--radius-card);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.18);
+  padding: 24px;
+  width: min(320px, 90vw);
+  background: var(--color-card);
+  color: var(--color-text-primary);
+  font-family: inherit;
+}
+
+.login-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.login-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-dialog h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.login-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.login-dialog input {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 14px;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: inherit;
+}
+
+.login-dialog input:focus {
+  outline: 2px solid var(--color-accent-green);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.login-dialog-submit {
+  padding: 9px 16px;
+  background: var(--color-accent-green);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.login-dialog-submit:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.login-dialog-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.login-error {
+  font-size: 12px;
+  color: #c0392b;
+  display: none;
+}
+
+/* Logout dialog content */
+.login-logout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.login-logout-handle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.login-logout-btn {
+  padding: 8px 12px;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.login-logout-btn:hover {
+  background: var(--color-border);
+  color: var(--color-text-primary);
+}
