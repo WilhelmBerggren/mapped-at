@@ -22,14 +22,18 @@ const POSTS = [
     timestamp: new Date(Date.now() - 26 * 3600 * 1000),
     caption: null,
     stats: { distance: 62.4, duration: '2h 18m', elevation: 820 },
-    geo: { type: 'Feature', geometry: { type: 'LineString', coordinates: [
-      [6.027, 45.055],
-      [6.034, 45.061],
-      [6.042, 45.067],
-      [6.051, 45.073],
-      [6.060, 45.080],
-      [6.071, 45.091],
-    ] } },
+    geo: {
+      type: 'Feature', geometry: {
+        type: 'LineString', coordinates: [
+          [6.027, 45.055],
+          [6.034, 45.061],
+          [6.042, 45.067],
+          [6.051, 45.073],
+          [6.060, 45.080],
+          [6.071, 45.091],
+        ]
+      }
+    },
   },
   {
     id: '3',
@@ -124,7 +128,7 @@ const PILL_CONFIG = {
 class AppNav extends HTMLElement {
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
+    shadow.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       <nav class="nav">
         <a class="nav-logo" href="#">
@@ -149,7 +153,7 @@ class ActivityCard extends HTMLElement {
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
     const isActivity = this._post.type !== 'travel';
-    shadow.innerHTML = `
+    shadow.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       ${isActivity ? '<link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-alpha.1/dist/leaflet.css">' : ''}
       ${isActivity ? this._renderActivity(this._post) : this._renderTravel(this._post)}
@@ -178,7 +182,7 @@ class ActivityCard extends HTMLElement {
   _renderActivity(post) {
     const pill = PILL_CONFIG[post.activity] ?? PILL_CONFIG.Travel;
     const showElevation = post.stats.elevation > 0;
-    return `
+    return /*html*/`
       <div class="card">
         <div class="card-header">
           <div class="avatar" style="background:${post.user.color}">${post.user.initials}</div>
@@ -206,7 +210,7 @@ class ActivityCard extends HTMLElement {
 
   _renderTravel(post) {
     const bg = `linear-gradient(to bottom, ${post.coverColor}88, ${post.coverColor})`;
-    return `
+    return /*html*/`
       <div class="card">
         <div class="travel-cover" style="background:${bg}">
           <div>
@@ -235,7 +239,7 @@ customElements.define('activity-card', ActivityCard);
 class ActivityFeed extends HTMLElement {
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
+    shadow.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       <div class="feed"></div>
     `;
