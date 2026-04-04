@@ -31,7 +31,6 @@
   .pill-brown       { background: #2e1e10; }
   .pill-teal        { background: #0e2428; }
   .pill-gray        { background: #2a2826; color: #8a8480; }
-  .map-placeholder  { color: #5a5450; }
 }
 
 /* ── Reset ──────────────────────────────────────────────────────── */
@@ -164,18 +163,10 @@ body {
 .pill-teal   { background: #ecf5f7; color: var(--color-accent-teal); }
 .pill-gray   { background: #f0f0f0; color: #666; }
 
-/* ── Map placeholder ────────────────────────────────────────────── */
-.map-placeholder {
-  background: var(--color-border);
+/* ── Activity map ───────────────────────────────────────────────── */
+.activity-map {
   height: 140px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #a09890;
-  font-size: 11px;
-  letter-spacing: 2px;
-  font-weight: 600;
-  text-transform: uppercase;
+  width: 100%;
 }
 
 /* ── Card body ──────────────────────────────────────────────────── */

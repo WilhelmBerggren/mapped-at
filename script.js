@@ -1,3 +1,5 @@
+import L, { GeoJSON } from 'leaflet';
+
 // ── Placeholder data ──────────────────────────────────────────────
 const POSTS = [
   {
@@ -9,6 +11,7 @@ const POSTS = [
     timestamp: new Date(Date.now() - 5 * 3600 * 1000),
     caption: 'Perfect morning on the ridge trail. The fog was rolling in just as I reached the summit.',
     stats: { distance: 12.4, duration: '3h 42m', elevation: 480 },
+    geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-80.02, 37.17] } },
   },
   {
     id: '2',
@@ -19,6 +22,14 @@ const POSTS = [
     timestamp: new Date(Date.now() - 26 * 3600 * 1000),
     caption: null,
     stats: { distance: 62.4, duration: '2h 18m', elevation: 820 },
+    geo: { type: 'Feature', geometry: { type: 'LineString', coordinates: [
+      [6.027, 45.055],
+      [6.034, 45.061],
+      [6.042, 45.067],
+      [6.051, 45.073],
+      [6.060, 45.080],
+      [6.071, 45.091],
+    ] } },
   },
   {
     id: '3',
@@ -41,6 +52,7 @@ const POSTS = [
     timestamp: new Date(Date.now() - 2 * 24 * 3600 * 1000),
     caption: 'Spotted a seal colony on the eastern shore. Paddled for 3 hours without checking my phone once.',
     stats: { distance: 18.2, duration: '3h 05m', elevation: 0 },
+    geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-122.42, 47.65] } },
   },
   {
     id: '5',
@@ -51,6 +63,7 @@ const POSTS = [
     timestamp: new Date(Date.now() - 4 * 24 * 3600 * 1000),
     caption: null,
     stats: { distance: 9.2, duration: '52m', elevation: 320 },
+    geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-78.35, 38.53] } },
   },
   {
     id: '6',
@@ -73,6 +86,7 @@ const POSTS = [
     timestamp: new Date(Date.now() - 9 * 24 * 3600 * 1000),
     caption: 'Hoh Rainforest to Hurricane Ridge in one push. Absolutely brutal. Would do again.',
     stats: { distance: 28.7, duration: '9h 15m', elevation: 1240 },
+    geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-123.60, 47.80] } },
   },
 ];
 
@@ -134,12 +148,31 @@ class ActivityCard extends HTMLElement {
 
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
+    const isActivity = this._post.type !== 'travel';
     shadow.innerHTML = `
       <link rel="stylesheet" href="styles.css">
-      ${this._post.type === 'travel'
-        ? this._renderTravel(this._post)
-        : this._renderActivity(this._post)}
+      ${isActivity ? '<link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-alpha.1/dist/leaflet.css">' : ''}
+      ${isActivity ? this._renderActivity(this._post) : this._renderTravel(this._post)}
     `;
+    if (isActivity && this._post.geo) {
+      const mapEl = shadow.querySelector('.activity-map');
+      requestAnimationFrame(() => {
+        const lMap = new L.Map(mapEl, {
+          zoomControl: false,
+          scrollWheelZoom: false,
+          dragging: false,
+          doubleClickZoom: false,
+        });
+        new L.TileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        }).addTo(lMap);
+        const layer = new GeoJSON(this._post.geo, {
+          style: { color: '#4a7c59', weight: 3, opacity: 0.85 },
+        }).addTo(lMap);
+        lMap.fitBounds(layer.getBounds(), { maxZoom: 12, padding: [16, 16] });
+      });
+    }
   }
 
   _renderActivity(post) {
@@ -158,7 +191,7 @@ class ActivityCard extends HTMLElement {
           </div>
           <div class="distance">${post.stats.distance} <span>km</span></div>
         </div>
-        <div class="map-placeholder">Map placeholder</div>
+        <div class="activity-map"></div>
         <div class="card-body">
           ${post.caption ? `<p class="caption">${post.caption}</p>` : ''}
           <div class="stats">
