@@ -122,6 +122,27 @@ body {
   gap: 16px;
 }
 
+activity-feed {
+  display: block;
+}
+
+activity-feed.hidden {
+  display: none;
+}
+
+/* ── Trails container ───────────────────────────────────────────── */
+.trails-container {
+  max-width: var(--feed-max-width);
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.trails-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 /* ── Tabs ───────────────────────────────────────────────────────── */
 .tabs-container {
   background: var(--color-card);
@@ -278,6 +299,32 @@ body {
   width: 100%;
 }
 
+/* ── Trail map ──────────────────────────────────────────────────── */
+.trail-map {
+  height: 200px;
+  width: 100%;
+}
+
+/* ── Trail title ────────────────────────────────────────────────── */
+.trail-title {
+  padding: 14px 16px 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.3;
+}
+
+/* ── Trail info ────────────────────────────────────────────────── */
+.trail-info {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.trail-info span {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
 /* ── Activity title ─────────────────────────────────────────────── */
 .activity-title {
   padding: 0 16px 12px;
@@ -366,12 +413,25 @@ body {
 
 /* ── Login / Auth ───────────────────────────────────────────────── */
 
-/* Host element positioning inside <app-nav>'s flex row */
+/* Host element positioning */
 atproto-login {
   margin-left: auto;
   flex-shrink: 0;
   display: flex;
   align-items: center;
+}
+
+/* trails-list custom element styling */
+trails-list {
+  display: none;
+}
+
+trails-list.active {
+  display: block;
+}
+
+activity-feed.hidden {
+  display: none;
 }
 
 /* "Sign in" button (logged-out state) */

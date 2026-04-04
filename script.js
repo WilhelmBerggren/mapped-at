@@ -62,9 +62,23 @@ function getLocations() {
 function getTrails() {
   return {
     blueRidgeTrail: {
-      geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-80.02, 37.17] } },
+      name: 'Blue Ridge Trail',
+      geo: {
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-80.05, 37.15],
+            [-80.04, 37.16],
+            [-80.02, 37.17],
+            [-80.00, 37.18],
+            [-79.99, 37.19],
+          ],
+        },
+      },
     },
     alpeHuezRoute: {
+      name: "Alpe d'Huez Route",
       geo: {
         type: 'Feature',
         geometry: {
@@ -81,13 +95,52 @@ function getTrails() {
       },
     },
     pugetSoundRoute: {
-      geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-122.42, 47.65] } },
+      name: 'Puget Sound Route',
+      geo: {
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-122.45, 47.63],
+            [-122.43, 47.64],
+            [-122.42, 47.65],
+            [-122.41, 47.66],
+            [-122.40, 47.67],
+          ],
+        },
+      },
     },
     shenandoahTrail: {
-      geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-78.35, 38.53] } },
+      name: 'Shenandoah Trail',
+      geo: {
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-78.38, 38.51],
+            [-78.36, 38.52],
+            [-78.35, 38.53],
+            [-78.34, 38.54],
+            [-78.32, 38.55],
+          ],
+        },
+      },
     },
     olympicRoute: {
-      geo: { type: 'Feature', geometry: { type: 'Point', coordinates: [-123.60, 47.80] } },
+      name: 'Olympic Route',
+      geo: {
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-123.63, 47.78],
+            [-123.61, 47.79],
+            [-123.60, 47.80],
+            [-123.59, 47.81],
+            [-123.57, 47.82],
+          ],
+        },
+      },
     },
   };
 }
@@ -536,7 +589,10 @@ class TabSwitcher extends HTMLElement {
       <link rel="stylesheet" href="styles.css">
       <div class="tabs-container">
         <div role="tablist" class="tabs">
-          <button role="tab" aria-selected="true" class="tab active" data-tab="all">
+          <button role="tab" aria-selected="true" class="tab active" data-tab="trails">
+            Trails
+          </button>
+          <button role="tab" aria-selected="false" class="tab" data-tab="all">
             All Activity
           </button>
           <button role="tab" aria-selected="false" class="tab" data-tab="hiking">
@@ -558,6 +614,10 @@ class TabSwitcher extends HTMLElement {
         this._switchTab(e.currentTarget);
       });
     });
+
+    // Initialize with trails tab active
+    const trailsButton = this.shadowRoot.querySelector('[data-tab="trails"]');
+    this._switchTab(trailsButton);
   }
 
   _switchTab(button) {
@@ -570,14 +630,135 @@ class TabSwitcher extends HTMLElement {
 
     const tabType = button.dataset.tab;
 
-    // Update activity feed
-    document.querySelector('activity-feed')?.setAttribute('data-filter', tabType);
+    // Toggle visibility based on tab type
+    const activityFeed = document.querySelector('activity-feed');
+    const trailsList = document.querySelector('trails-list');
+
+    if (tabType === 'trails') {
+      if (activityFeed) activityFeed.classList.add('hidden');
+      if (trailsList) trailsList.classList.add('active');
+    } else {
+      if (activityFeed) activityFeed.classList.remove('hidden');
+      if (trailsList) trailsList.classList.remove('active');
+      if (activityFeed) activityFeed.setAttribute('data-filter', tabType);
+    }
   }
 }
 
 customElements.define('tab-switcher', TabSwitcher);
 
-// ── Tab switcher ──────────────────────────────────────────────────
+// ── <trail-card> ────────────────────────────────────────────────
+class TrailCard extends HTMLElement {
+  set trail(value) {
+    this._trail = value;
+  }
+  set trailKey(value) {
+    this._trailKey = value;
+  }
+
+  connectedCallback() {
+    this._render();
+  }
+
+  _render() {
+    if (!this._trail || !this._trailKey) return;
+
+    // Only create shadow if it doesn't exist
+    let shadow = this.shadowRoot;
+    if (!shadow) {
+      shadow = this.attachShadow({ mode: 'open' });
+    }
+
+    shadow.innerHTML = /*html*/`
+      <link rel="stylesheet" href="styles.css">
+      <link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-alpha.1/dist/leaflet.css">
+      <div class="card">
+        <div class="trail-title">${this._trail.name || 'Unknown Trail'}</div>
+        <div class="trail-map"></div>
+        <div class="card-body">
+          <div class="trail-info">
+            <span>${this._getTrailType(this._trail)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Initialize map
+    requestAnimationFrame(() => {
+      const mapEl = shadow.querySelector('.trail-map');
+      if (!mapEl) return;
+
+      const lMap = new L.Map(mapEl, {
+        zoomControl: false,
+        scrollWheelZoom: false,
+        dragging: false,
+        doubleClickZoom: false,
+      });
+      new L.TileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      }).addTo(lMap);
+      const layer = new GeoJSON(this._trail.geo, {
+        style: { color: '#4a7c59', weight: 3, opacity: 0.85 },
+        pointToLayer: (feature, latlng) => {
+          return L.circleMarker(latlng, {
+            radius: 6,
+            fillColor: '#4a7c59',
+            color: '#fff',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.8
+          });
+        }
+      }).addTo(lMap);
+      lMap.fitBounds(layer.getBounds(), { maxZoom: 12, padding: [16, 16] });
+    });
+  }
+
+  _getTrailType(trail) {
+    const geometry = trail.geo?.geometry?.type;
+    if (geometry === 'LineString') return '📍 Route';
+    if (geometry === 'Point') return '📍 Location';
+    return '📍 Trail';
+  }
+}
+
+customElements.define('trail-card', TrailCard);
+
+// ── <trails-list> ────────────────────────────────────────────────
+class TrailsList extends HTMLElement {
+  connectedCallback() {
+    const shadow = this.attachShadow({ mode: 'open' });
+    shadow.innerHTML = /*html*/`
+      <link rel="stylesheet" href="styles.css">
+      <link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-alpha.1/dist/leaflet.css">
+      <div class="trails-container">
+        <div class="trails-list"></div>
+      </div>
+    `;
+    this._render();
+  }
+
+  _render() {
+    const shadow = this.shadowRoot;
+    const container = shadow.querySelector('.trails-list');
+    container.innerHTML = '';
+
+    const trails = getTrails();
+    const trailEntries = Object.entries(trails);
+
+    for (const [key, trail] of trailEntries) {
+      const card = document.createElement('trail-card');
+      card.trailKey = key;
+      card.trail = trail;
+      container.appendChild(card);
+    }
+  }
+}
+
+customElements.define('trails-list', TrailsList);
+
+// ── Activity Feed ──────────────────────────────────────────────────
 class ActivityFeed extends HTMLElement {
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
