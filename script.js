@@ -470,6 +470,41 @@ class AtprotoLogin extends HTMLElement {
 
 customElements.define('atproto-login', AtprotoLogin);
 
+// ── <about-view> ─────────────────────────────────────────────────
+class AboutView extends HTMLElement {
+  connectedCallback() {
+    const shadow = this.attachShadow({ mode: 'open' });
+    shadow.innerHTML = /*html*/`
+      <link rel="stylesheet" href="styles.css">
+      <div class="about-container">
+        <div class="about-hero">
+          <div class="about-hero-label">Welcome to</div>
+          <div class="about-hero-title">mapped.at</div>
+          <div class="about-hero-tagline">Trails and activities, built on the open AT protocol</div>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <p class="caption">Browse community trails, log your activities, and connect with other adventurers — all on a decentralised, open network.</p>
+            <div class="about-ctas">
+              <button class="about-cta-primary">Browse Trails →</button>
+              <button class="about-cta-secondary">View Activity</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    shadow.querySelector('.about-cta-primary').addEventListener('click', () => {
+      navigate({ view: 'trails' });
+    });
+    shadow.querySelector('.about-cta-secondary').addEventListener('click', () => {
+      navigate({ view: 'feed' });
+    });
+  }
+}
+
+customElements.define('about-view', AboutView);
+
 // ── <app-root> ────────────────────────────────────────────────────
 // Reads the current route and renders the appropriate page component.
 // Subscribes to route changes and re-renders on each transition.
@@ -509,7 +544,9 @@ class AppRoot extends HTMLElement {
     const tabs = document.createElement('tab-switcher');
     this.appendChild(tabs);
 
-    if (route.view === 'feed') {
+    if (route.view === 'about') {
+      this.appendChild(document.createElement('about-view'));
+    } else if (route.view === 'feed') {
       const feed = document.createElement('activity-feed');
       if (route.filter) feed.setAttribute('data-filter', route.filter);
       this.appendChild(feed);
@@ -703,6 +740,7 @@ class TabSwitcher extends HTMLElement {
       <link rel="stylesheet" href="styles.css">
       <div class="tabs-container">
         <div role="tablist" class="tabs">
+          <button role="tab" class="tab" data-view="about">About</button>
           <button role="tab" class="tab" data-view="trails">Trails</button>
           <button role="tab" class="tab" data-view="feed">All Activity</button>
         </div>
@@ -733,6 +771,10 @@ class TabSwitcher extends HTMLElement {
       btn.setAttribute('aria-selected', String(isActive));
       btn.classList.toggle('active', isActive);
     });
+
+    // Hide filter row on about view
+    const filterRow = this.shadowRoot.querySelector('.filter-row');
+    filterRow.style.display = route.view === 'about' ? 'none' : '';
 
     // Rebuild dropdown options for current view
     const select = this.shadowRoot.querySelector('select');

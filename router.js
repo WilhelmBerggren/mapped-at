@@ -8,9 +8,9 @@ const _listeners = new Set();
 export function getRoute() {
   const params = new URLSearchParams(location.search);
   return {
-    view:   params.get('view')   ?? 'trails',
+    view: params.get('view') ?? 'about',
     filter: params.get('filter') ?? null,
-    id:     params.get('id')     ?? null,
+    id: params.get('id') ?? null,
   };
 }
 
