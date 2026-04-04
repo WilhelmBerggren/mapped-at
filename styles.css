@@ -205,6 +205,36 @@ activity-feed.hidden {
   }
 }
 
+/* ── Filter row ─────────────────────────────────────────────────── */
+.filter-row {
+  max-width: var(--feed-max-width);
+  margin: 0 auto;
+  padding: 12px 16px 4px;
+}
+
+.filter-row select {
+  appearance: none;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 30px 6px 14px;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath fill='%23999' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.filter-row select:focus {
+  outline: none;
+  border-color: var(--color-accent-green);
+  color: var(--color-text-primary);
+}
+
 /* ── Card shell ─────────────────────────────────────────────────── */
 .card {
   background: var(--color-card);

@@ -62,10 +62,12 @@ function getLocations() {
 // Trails (at.mapped.test.trail records)
 function getTrails() {
   const activityTypes = getActivityTypes();
+  const locations = getLocations();
   return {
     blueRidgeTrail: {
       name: 'Blue Ridge Trail',
       activityType: activityTypes.hiking,
+      location: locations.blueRidge,
       geo: {
         type: 'Feature',
         geometry: {
@@ -83,6 +85,7 @@ function getTrails() {
     alpeHuezRoute: {
       name: "Alpe d'Huez Route",
       activityType: activityTypes.cycling,
+      location: locations.alpeHuez,
       geo: {
         type: 'Feature',
         geometry: {
@@ -101,6 +104,7 @@ function getTrails() {
     pugetSoundRoute: {
       name: 'Puget Sound Route',
       activityType: activityTypes.kayaking,
+      location: locations.pugetSound,
       geo: {
         type: 'Feature',
         geometry: {
@@ -118,6 +122,7 @@ function getTrails() {
     shenandoahTrail: {
       name: 'Shenandoah Trail',
       activityType: activityTypes.running,
+      location: locations.shenandoah,
       geo: {
         type: 'Feature',
         geometry: {
@@ -135,6 +140,7 @@ function getTrails() {
     olympicRoute: {
       name: 'Olympic Route',
       activityType: activityTypes.hiking,
+      location: locations.olympicNP,
       geo: {
         type: 'Feature',
         geometry: {
@@ -509,7 +515,9 @@ class AppRoot extends HTMLElement {
       this.appendChild(feed);
     } else {
       // view === 'trails' (default)
-      this.appendChild(document.createElement('trails-list'));
+      const trailsList = document.createElement('trails-list');
+      if (route.filter) trailsList.setAttribute('data-filter', route.filter);
+      this.appendChild(trailsList);
     }
   }
 }
@@ -682,40 +690,88 @@ class TabSwitcher extends HTMLElement {
   }
 
   connectedCallback() {
-    const route = getRoute();
+    this._unsubscribe = onRouteChange(route => this._update(route));
+    this._render(getRoute());
+  }
+
+  disconnectedCallback() {
+    this._unsubscribe?.();
+  }
+
+  _render(route) {
     this.shadowRoot.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       <div class="tabs-container">
         <div role="tablist" class="tabs">
-          <button role="tab" class="tab" data-view="trails" data-filter="">Trails</button>
-          <button role="tab" class="tab" data-view="feed"   data-filter="">All Activity</button>
-          <button role="tab" class="tab" data-view="feed"   data-filter="hiking">Hiking</button>
-          <button role="tab" class="tab" data-view="feed"   data-filter="cycling">Cycling</button>
-          <button role="tab" class="tab" data-view="feed"   data-filter="other">Other</button>
+          <button role="tab" class="tab" data-view="trails">Trails</button>
+          <button role="tab" class="tab" data-view="feed">All Activity</button>
         </div>
+      </div>
+      <div class="filter-row">
+        <select></select>
       </div>
     `;
 
-    this._updateActive(route);
-
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const params = { view: btn.dataset.view };
-        if (btn.dataset.filter) params.filter = btn.dataset.filter;
-        navigate(params);
+        navigate({ view: btn.dataset.view });
       });
     });
+
+    this.shadowRoot.querySelector('select').addEventListener('change', e => {
+      const currentRoute = getRoute();
+      navigate({ view: currentRoute.view, filter: e.target.value || undefined });
+    });
+
+    this._update(route);
   }
 
-  _updateActive(route) {
-    const routeFilter = route.filter ?? '';
+  _update(route) {
+    // Sync active tab
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach(btn => {
-      const isActive =
-        btn.dataset.view === route.view &&
-        btn.dataset.filter === routeFilter;
+      const isActive = btn.dataset.view === route.view;
       btn.setAttribute('aria-selected', String(isActive));
       btn.classList.toggle('active', isActive);
     });
+
+    // Rebuild dropdown options for current view
+    const select = this.shadowRoot.querySelector('select');
+    select.innerHTML = '';
+
+    if (route.view === 'trails') {
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = 'All Locations';
+      select.appendChild(defaultOpt);
+
+      const seen = new Set();
+      for (const trail of Object.values(getTrails())) {
+        if (!trail.location) continue;
+        const locationKey = Object.entries(getLocations()).find(
+          ([, loc]) => loc.name === trail.location.name
+        )?.[0];
+        if (!locationKey || seen.has(locationKey)) continue;
+        seen.add(locationKey);
+        const opt = document.createElement('option');
+        opt.value = locationKey;
+        opt.textContent = trail.location.name;
+        select.appendChild(opt);
+      }
+    } else {
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = 'All Activity';
+      select.appendChild(defaultOpt);
+
+      [['hiking', 'Hiking'], ['cycling', 'Cycling'], ['other', 'Other']].forEach(([val, label]) => {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = label;
+        select.appendChild(opt);
+      });
+    }
+
+    select.value = route.filter ?? '';
   }
 }
 
@@ -846,17 +902,30 @@ class TrailsList extends HTMLElement {
       </div>
     `;
     this._render();
+
+    const observer = new MutationObserver(() => this._render());
+    observer.observe(this, { attributes: true, attributeFilter: ['data-filter'] });
+  }
+
+  _getFilteredTrails() {
+    const filter = this.getAttribute('data-filter');
+    const trails = Object.entries(getTrails());
+    if (!filter) return trails;
+
+    return trails.filter(([, trail]) => {
+      if (!trail.location) return false;
+      const locationKey = Object.entries(getLocations()).find(
+        ([, loc]) => loc.name === trail.location.name
+      )?.[0];
+      return locationKey === filter;
+    });
   }
 
   _render() {
-    const shadow = this.shadowRoot;
-    const container = shadow.querySelector('.trails-list');
+    const container = this.shadowRoot.querySelector('.trails-list');
     container.innerHTML = '';
 
-    const trails = getTrails();
-    const trailEntries = Object.entries(trails);
-
-    for (const [key, trail] of trailEntries) {
+    for (const [key, trail] of this._getFilteredTrails()) {
       const card = document.createElement('trail-card');
       card.trailKey = key;
       card.trail = trail;
