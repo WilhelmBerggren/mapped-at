@@ -12,7 +12,7 @@
   "response_types": [
     "code"
   ],
-  "scope": "atproto",
+  "scope": "atproto repo:at.mapped.*",
   "token_endpoint_auth_method": "none",
   "client_name": "mapped.at",
   "client_uri": "https://mapped.tngl.io"

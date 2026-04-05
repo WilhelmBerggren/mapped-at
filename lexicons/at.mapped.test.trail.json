@@ -1,0 +1,42 @@
+{
+  "lexicon": 1,
+  "id": "at.mapped.test.trail",
+  "$type": "com.atproto.lexicon.schema",
+  "description": "A trail or route record containing GeoJSON geometry",
+  "revision": 1,
+  "defs": {
+    "main": {
+      "key": "tid",
+      "type": "record",
+      "record": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name of the trail or route"
+          },
+          "activityType": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "Reference to an activityType record"
+          },
+          "polyline": {
+            "type": "string",
+            "description": "Encoded Polyline representing the trail geometry"
+          },
+          "locations": {
+            "type": "array",
+            "description": "Optional array of location references along the trail",
+            "items": {
+              "type": "ref",
+              "ref": "at.mapped.test.location"
+            }
+          }
+        }
+      }
+    }
+  }
+}

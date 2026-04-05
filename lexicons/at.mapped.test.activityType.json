@@ -1,0 +1,30 @@
+{
+  "id": "at.mapped.test.activityType",
+  "lexicon": 1,
+  "defs": {
+    "main": {
+      "key": "tid",
+      "type": "record",
+      "description": "A user-defined activity type (e.g., Hiking, Cycling, Kayaking). Users can create custom activity types.",
+      "record": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the activity type",
+            "maxLength": 50
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description of the activity type",
+            "maxLength": 256
+          }
+        }
+      }
+    }
+  },
+  "$type": "com.atproto.lexicon.schema"
+}
