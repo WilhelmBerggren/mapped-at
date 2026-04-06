@@ -394,6 +394,7 @@ class PostDetail extends HTMLElement {
 
     const card = document.createElement('activity-card');
     card.post = post;
+    card.hideLink = true;
     shadow.querySelector('.detail-page').appendChild(card);
   }
 }
@@ -406,6 +407,7 @@ customElements.define('post-detail', PostDetail);
 //        container.appendChild(el);
 class ActivityCard extends HTMLElement {
   set post(value) { this._post = value; }
+  set hideLink(value) { this._hideLink = value; }
 
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
@@ -464,7 +466,7 @@ class ActivityCard extends HTMLElement {
             ${showElevation ? `<span>📈 ${post.stats.elevation}m elev</span>` : ''}
             <span>📍 ${post.location?.name ?? '—'}</span>
           </div>
-          <a class="view-link" href="?view=post&id=${post.rkey}">View post →</a>
+          ${!this._hideLink ? `<a class="view-link" href="?view=post&id=${post.rkey}">View post →</a>` : ''}
         </div>
       </div>
     `;
@@ -494,7 +496,7 @@ class ActivityCard extends HTMLElement {
             </div>
           </div>
           <p class="caption">${post.text ?? 'No description'}</p>
-          <a class="view-link" href="?view=post&id=${post.rkey}">View post →</a>
+          ${!this._hideLink ? `<a class="view-link" href="?view=post&id=${post.rkey}">View post →</a>` : ''}
         </div>
       </div>
     `;
@@ -641,7 +643,22 @@ class TrailDetail extends HTMLElement {
     const card = document.createElement('trail-card');
     card.trail = trail;
     card.trailKey = trail.rkey;
+    card.hideLink = true;
     shadow.querySelector('.detail-page').appendChild(card);
+
+    const relatedPosts = data.posts.filter(p => p.trail?.rkey === this._trailId);
+    if (relatedPosts.length > 0) {
+      const heading = document.createElement('h3');
+      heading.className = 'detail-section-heading';
+      heading.textContent = 'Posts on this trail';
+      shadow.querySelector('.detail-page').appendChild(heading);
+
+      for (const post of relatedPosts) {
+        const postCard = document.createElement('activity-card');
+        postCard.post = post;
+        shadow.querySelector('.detail-page').appendChild(postCard);
+      }
+    }
   }
 }
 
@@ -655,6 +672,7 @@ class TrailCard extends HTMLElement {
   set trailKey(value) {
     this._trailKey = value;
   }
+  set hideLink(value) { this._hideLink = value; }
 
   connectedCallback() {
     this._render();
@@ -682,7 +700,7 @@ class TrailCard extends HTMLElement {
         <div class="trail-map"></div>
         <div class="card-body">
           <div class="trail-info">
-            <a class="view-link" href="?view=trail&id=${this._trailKey}">View trail →</a>
+            ${!this._hideLink ? `<a class="view-link" href="?view=trail&id=${this._trailKey}">View trail →</a>` : ''}
           </div>
         </div>
       </div>

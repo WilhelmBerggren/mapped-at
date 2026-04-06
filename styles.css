@@ -716,6 +716,14 @@ activity-feed.hidden {
   margin-top: 2rem;
 }
 
+.detail-section-heading {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text-secondary, #666);
+  margin: 1.5rem 0 0.75rem;
+  padding: 0;
+}
+
 /* ── Card view links ──────────────────────────────────────────── */
 .view-link {
   display: inline-block;
