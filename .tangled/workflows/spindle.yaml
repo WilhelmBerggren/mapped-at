@@ -15,7 +15,7 @@ dependencies:
     - bun
 
 environment:
-  SITE_PATH: "."
+  SITE_PATH: "public"
   SITE_NAME: "mapped.at"
   WISP_HANDLE: "mapped.at"
 
