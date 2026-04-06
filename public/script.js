@@ -20,8 +20,8 @@ import { fetchAll, fetchServiceData } from './api.js';
 // ── ATProto OAuth configuration ───────────────────────────────────
 configureOAuth({
   metadata: {
-    client_id: 'https://mapped.tngl.io/oauth-client-metadata.json',
-    redirect_uri: 'https://mapped.tngl.io',
+    client_id: 'https://mapped.at/oauth-client-metadata.json',
+    redirect_uri: 'https://mapped.at',
   },
   identityResolver: new LocalActorResolver({
     handleResolver: new XrpcHandleResolver({
