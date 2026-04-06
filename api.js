@@ -93,7 +93,13 @@ async function listRecords(collection) {
 // ── fetchServiceData ───────────────────────────────────────────────
 // Fetches trails, locations, activities from the service account and returns
 // URI→record lookup maps plus normalised arrays for public consumption.
-async function fetchServiceData() {
+let _servicePromise = null;
+export function fetchServiceData() {
+  if (!_servicePromise) _servicePromise = _fetchServiceData();
+  return _servicePromise;
+}
+
+async function _fetchServiceData() {
   const [trailRecs, locationRecs, activityRecs] = await Promise.all([
     listRecords('at.mapped.trail'),
     listRecords('at.mapped.location'),
@@ -258,7 +264,7 @@ export function fetchAll() {
 }
 
 async function _fetchAll() {
-  // Step 1: Service account data (parallel)
+  // Step 1: Service account data (cached — shared with TrailsList/TabSwitcher)
   const serviceData = await fetchServiceData();
   const { trails, locations, activities } = serviceData;
 

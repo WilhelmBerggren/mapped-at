@@ -15,7 +15,7 @@ import {
   XrpcHandleResolver,
 } from '@atcute/identity-resolver';
 import { getRoute, navigate, onRouteChange } from './router.js';
-import { fetchAll } from './api.js';
+import { fetchAll, fetchServiceData } from './api.js';
 
 // ── ATProto OAuth configuration ───────────────────────────────────
 configureOAuth({
@@ -565,7 +565,7 @@ class TabSwitcher extends HTMLElement {
     select.disabled = true;
 
     if (route.view === 'trails') {
-      fetchAll().then(({ locations }) => {
+      fetchServiceData().then(({ locations }) => {
         select.disabled = false;
         const defaultOpt = document.createElement('option');
         defaultOpt.value = '';
@@ -743,7 +743,7 @@ class TrailsList extends HTMLElement {
   async _load(shadow) {
     let data;
     try {
-      data = await fetchAll();
+      data = await fetchServiceData();
     } catch (err) {
       shadow.querySelector('.trails-list').innerHTML =
         `<p style="text-align:center;color:#999;padding:32px">Failed to load trails.</p>`;
