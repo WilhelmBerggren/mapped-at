@@ -31,7 +31,7 @@ export function onRouteChange(callback) {
 
 function _notify() {
   const route = getRoute();
-  for (const fn of _listeners) fn(route);
+  for (const fn of [..._listeners]) fn(route);
 }
 
 window.addEventListener('popstate', _notify);
