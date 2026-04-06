@@ -15,7 +15,7 @@ import {
   XrpcHandleResolver,
 } from '@atcute/identity-resolver';
 import { getRoute, navigate, onRouteChange } from './router.js';
-import { getLocations, getTrails, getPosts } from './data.js';
+import { fetchAll } from './api.js';
 
 // ── ATProto OAuth configuration ───────────────────────────────────
 configureOAuth({
@@ -362,32 +362,39 @@ customElements.define('app-nav', AppNav);
 class PostDetail extends HTMLElement {
   set postId(value) { this._postId = value; }
 
-  connectedCallback() {
+  async connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
-    const post = getPosts().find(p => p.id === this._postId);
-
-    if (!post) {
-      shadow.innerHTML = /*html*/`
-        <link rel="stylesheet" href="styles.css">
-        <div class="detail-page">
-          <p class="not-found">Post not found.</p>
-        </div>
-      `;
-      return;
-    }
-
     shadow.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       <div class="detail-page">
         <button class="back-btn">← Back</button>
+        <div class="skeleton-map" style="border-radius:12px;margin-top:12px"></div>
       </div>
     `;
+    shadow.querySelector('.back-btn').addEventListener('click', () => history.back());
+
+    let data;
+    try {
+      data = await fetchAll();
+    } catch {
+      shadow.querySelector('.skeleton-map').outerHTML =
+        '<p class="not-found">Failed to load post.</p>';
+      return;
+    }
+
+    const post = data.posts.find(p => p.rkey === this._postId);
+    shadow.querySelector('.skeleton-map')?.remove();
+
+    if (!post) {
+      shadow.querySelector('.detail-page').insertAdjacentHTML(
+        'beforeend', '<p class="not-found">Post not found.</p>'
+      );
+      return;
+    }
 
     const card = document.createElement('activity-card');
     card.post = post;
     shadow.querySelector('.detail-page').appendChild(card);
-
-    shadow.querySelector('.back-btn').addEventListener('click', () => history.back());
   }
 }
 
@@ -433,14 +440,14 @@ class ActivityCard extends HTMLElement {
     const activityName = post.activityType?.name || 'Activity';
     const pill = getPillConfig(activityName);
     const showElevation = post.stats?.elevation > 0;
-    const avatarColor = getColorForString(post.author.name);
+    const avatarColor = getColorForString(post.author.handle);
     const title = post.title || `${activityName} Activity`;
     return /*html*/`
       <div class="card">
         <div class="card-header">
           <div class="avatar" style="background:${avatarColor}">${post.author.initials}</div>
           <div class="user-info">
-            <div class="user-name">${post.author.name}</div>
+            <div class="user-name">${post.author.handle}</div>
             <div class="user-meta">
               <span class="pill ${pill.cls}">${activityName}</span>
               <span>· ${relativeTime(post.timestamp)}</span>
@@ -457,7 +464,7 @@ class ActivityCard extends HTMLElement {
             ${showElevation ? `<span>📈 ${post.stats.elevation}m elev</span>` : ''}
             <span>📍 ${post.location?.name ?? '—'}</span>
           </div>
-          <a class="view-link" href="?view=post&id=${post.id}">View post →</a>
+          <a class="view-link" href="?view=post&id=${post.rkey}">View post →</a>
         </div>
       </div>
     `;
@@ -468,7 +475,7 @@ class ActivityCard extends HTMLElement {
     const locationName = post.location?.name ?? 'Other';
     const bgColor = getColorForString(locationName);
     const bg = `linear-gradient(to bottom, ${bgColor}88, ${bgColor})`;
-    const avatarColor = getColorForString(post.author.name);
+    const avatarColor = getColorForString(post.author.handle);
 
     return /*html*/`
       <div class="card">
@@ -482,12 +489,12 @@ class ActivityCard extends HTMLElement {
           <div class="travel-author">
             <div class="avatar" style="background:${avatarColor}">${post.author.initials}</div>
             <div>
-              <div class="travel-author-name">${post.author.name}</div>
+              <div class="travel-author-name">${post.author.handle}</div>
               <div class="travel-author-meta">Travel · ${relativeTime(post.timestamp)}</div>
             </div>
           </div>
           <p class="caption">${post.text ?? 'No description'}</p>
-          <a class="view-link" href="?view=post&id=${post.id}">View post →</a>
+          <a class="view-link" href="?view=post&id=${post.rkey}">View post →</a>
         </div>
       </div>
     `;
@@ -553,30 +560,31 @@ class TabSwitcher extends HTMLElement {
     const filterRow = this.shadowRoot.querySelector('.filter-row');
     filterRow.style.display = route.view === 'about' ? 'none' : '';
 
-    // Rebuild dropdown options for current view
     const select = this.shadowRoot.querySelector('select');
     select.innerHTML = '';
+    select.disabled = true;
 
     if (route.view === 'trails') {
-      const defaultOpt = document.createElement('option');
-      defaultOpt.value = '';
-      defaultOpt.textContent = 'All Locations';
-      select.appendChild(defaultOpt);
+      fetchAll().then(({ locations }) => {
+        select.disabled = false;
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = 'All Locations';
+        select.appendChild(defaultOpt);
 
-      const seen = new Set();
-      for (const trail of Object.values(getTrails())) {
-        if (!trail.location) continue;
-        const locationKey = Object.entries(getLocations()).find(
-          ([, loc]) => loc.name === trail.location.name
-        )?.[0];
-        if (!locationKey || seen.has(locationKey)) continue;
-        seen.add(locationKey);
-        const opt = document.createElement('option');
-        opt.value = locationKey;
-        opt.textContent = trail.location.name;
-        select.appendChild(opt);
-      }
+        const seen = new Set();
+        for (const loc of locations) {
+          if (seen.has(loc.rkey)) continue;
+          seen.add(loc.rkey);
+          const opt = document.createElement('option');
+          opt.value = loc.rkey;
+          opt.textContent = loc.name ?? loc.rkey;
+          select.appendChild(opt);
+        }
+        select.value = route.filter ?? '';
+      }).catch(() => { select.disabled = false; });
     } else {
+      select.disabled = false;
       const defaultOpt = document.createElement('option');
       defaultOpt.value = '';
       defaultOpt.textContent = 'All Activity';
@@ -588,9 +596,8 @@ class TabSwitcher extends HTMLElement {
         opt.textContent = label;
         select.appendChild(opt);
       });
+      select.value = route.filter ?? '';
     }
-
-    select.value = route.filter ?? '';
   }
 }
 
@@ -601,33 +608,40 @@ customElements.define('tab-switcher', TabSwitcher);
 class TrailDetail extends HTMLElement {
   set trailId(value) { this._trailId = value; }
 
-  connectedCallback() {
+  async connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
-    const trail = getTrails()[this._trailId];
-
-    if (!trail) {
-      shadow.innerHTML = /*html*/`
-        <link rel="stylesheet" href="styles.css">
-        <div class="detail-page">
-          <p class="not-found">Trail not found.</p>
-        </div>
-      `;
-      return;
-    }
-
     shadow.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
       <div class="detail-page">
         <button class="back-btn">← Back</button>
+        <div class="skeleton-map" style="border-radius:12px;margin-top:12px"></div>
       </div>
     `;
+    shadow.querySelector('.back-btn').addEventListener('click', () => history.back());
+
+    let data;
+    try {
+      data = await fetchAll();
+    } catch {
+      shadow.querySelector('.skeleton-map').outerHTML =
+        '<p class="not-found">Failed to load trail.</p>';
+      return;
+    }
+
+    const trail = data.trails.find(t => t.rkey === this._trailId);
+    shadow.querySelector('.skeleton-map')?.remove();
+
+    if (!trail) {
+      shadow.querySelector('.detail-page').insertAdjacentHTML(
+        'beforeend', '<p class="not-found">Trail not found.</p>'
+      );
+      return;
+    }
 
     const card = document.createElement('trail-card');
     card.trail = trail;
-    card.trailKey = this._trailId;
+    card.trailKey = trail.rkey;
     shadow.querySelector('.detail-page').appendChild(card);
-
-    shadow.querySelector('.back-btn').addEventListener('click', () => history.back());
   }
 }
 
@@ -717,36 +731,34 @@ class TrailsList extends HTMLElement {
       <link rel="stylesheet" href="styles.css">
       <link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-alpha.1/dist/leaflet.css">
       <div class="trails-container">
-        <div class="trails-list"></div>
+        <div class="trails-list">${_skeletonCards(3)}</div>
       </div>
     `;
-    this._render();
+    this._load(shadow);
 
-    const observer = new MutationObserver(() => this._render());
+    const observer = new MutationObserver(() => this._load(shadow));
     observer.observe(this, { attributes: true, attributeFilter: ['data-filter'] });
   }
 
-  _getFilteredTrails() {
+  async _load(shadow) {
+    let data;
+    try {
+      data = await fetchAll();
+    } catch (err) {
+      shadow.querySelector('.trails-list').innerHTML =
+        `<p style="text-align:center;color:#999;padding:32px">Failed to load trails.</p>`;
+      return;
+    }
     const filter = this.getAttribute('data-filter');
-    const trails = Object.entries(getTrails());
-    if (!filter) return trails;
+    const trails = filter
+      ? data.trails.filter(t => t.locations.some(l => l.rkey === filter))
+      : data.trails;
 
-    return trails.filter(([, trail]) => {
-      if (!trail.location) return false;
-      const locationKey = Object.entries(getLocations()).find(
-        ([, loc]) => loc.name === trail.location.name
-      )?.[0];
-      return locationKey === filter;
-    });
-  }
-
-  _render() {
-    const container = this.shadowRoot.querySelector('.trails-list');
+    const container = shadow.querySelector('.trails-list');
     container.innerHTML = '';
-
-    for (const [key, trail] of this._getFilteredTrails()) {
+    for (const trail of trails) {
       const card = document.createElement('trail-card');
-      card.trailKey = key;
+      card.trailKey = trail.rkey;
       card.trail = trail;
       container.appendChild(card);
     }
@@ -755,42 +767,33 @@ class TrailsList extends HTMLElement {
 
 customElements.define('trails-list', TrailsList);
 
-// ── Activity Feed ──────────────────────────────────────────────────
+// ── <activity-feed> ───────────────────────────────────────────────
 class ActivityFeed extends HTMLElement {
   connectedCallback() {
     const shadow = this.attachShadow({ mode: 'open' });
     shadow.innerHTML = /*html*/`
       <link rel="stylesheet" href="styles.css">
-      <div class="feed"></div>
+      <div class="feed">${_skeletonCards(3)}</div>
     `;
-    this._render();
+    this._load(shadow);
 
-    // Watch for filter changes
-    const observer = new MutationObserver(() => this._render());
+    const observer = new MutationObserver(() => this._load(shadow));
     observer.observe(this, { attributes: true, attributeFilter: ['data-filter'] });
   }
 
-  _getFilteredPosts() {
-    const filter = this.getAttribute('data-filter') || 'all';
-
-    if (filter === 'all') return getPosts();
-    if (filter === 'other') return getPosts().filter(post => post.activityType === null);
-
-    // For specific activity filters, check the activity type name
-    return getPosts().filter(post => {
-      if (post.activityType === null) return false;
-      const activityNameLower = post.activityType.name?.toLowerCase();
-      return activityNameLower === filter;
-    });
-  }
-
-  _render() {
-    const shadow = this.shadowRoot;
+  async _load(shadow) {
+    let data;
+    try {
+      data = await fetchAll();
+    } catch (err) {
+      shadow.querySelector('.feed').innerHTML =
+        `<p style="text-align:center;color:#999;padding:32px">Failed to load posts.</p>`;
+      return;
+    }
     const feed = shadow.querySelector('.feed');
     feed.innerHTML = '';
-
-    const filtered = this._getFilteredPosts();
-    for (const post of filtered) {
+    const filter = this.getAttribute('data-filter') || 'all';
+    for (const post of _filterPosts(data.posts, filter)) {
       const card = document.createElement('activity-card');
       card.post = post;
       feed.appendChild(card);
@@ -799,3 +802,28 @@ class ActivityFeed extends HTMLElement {
 }
 
 customElements.define('activity-feed', ActivityFeed);
+
+function _filterPosts(posts, filter) {
+  if (filter === 'all') return posts;
+  if (filter === 'other') return posts.filter(p => p.activityType === null);
+  return posts.filter(p => p.activityType?.name?.toLowerCase() === filter);
+}
+
+function _skeletonCards(n) {
+  return Array.from({ length: n }, () => /*html*/`
+    <div class="card">
+      <div class="card-header">
+        <div class="skeleton-circle"></div>
+        <div class="skeleton-lines">
+          <div class="skeleton-line w60"></div>
+          <div class="skeleton-line w40"></div>
+        </div>
+      </div>
+      <div class="skeleton-map"></div>
+      <div class="card-body">
+        <div class="skeleton-line w80" style="margin-bottom:8px"></div>
+        <div class="skeleton-line w50"></div>
+      </div>
+    </div>
+  `).join('');
+}

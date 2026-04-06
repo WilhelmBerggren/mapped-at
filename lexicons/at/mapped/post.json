@@ -27,10 +27,10 @@
             "format": "datetime",
             "description": "When the post was created"
           },
-          "activityType": {
+          "activity": {
             "type": "ref",
             "ref": "com.atproto.repo.strongRef",
-            "description": "Reference to an activityType record. If present, this is an activity post; if absent, it's a travel post"
+            "description": "Reference to an activity record. If present, this is an activity post; if absent, it's a travel post"
           },
           "location": {
             "type": "ref",
@@ -42,23 +42,10 @@
             "ref": "com.atproto.repo.strongRef",
             "description": "Reference to a trail record with route geometry"
           },
-          "stats": {
-            "type": "object",
-            "description": "Activity statistics (distance, duration, elevation). Only relevant for activity posts",
-            "properties": {
-              "distance": {
-                "type": "integer",
-                "description": "Distance covered in meters"
-              },
-              "duration": {
-                "type": "integer",
-                "description": "Duration of the activity in seconds"
-              },
-              "elevation": {
-                "type": "integer",
-                "description": "Elevation gain in meters"
-              }
-            }
+          "basePost": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "Reference to another post that this post is based on (e.g. a travel post based on an activity post)"
           }
         }
       }
