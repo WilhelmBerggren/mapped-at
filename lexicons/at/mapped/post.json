@@ -1,11 +1,9 @@
 {
   "lexicon": 1,
-  "id": "at.mapped.test.post",
-  "$type": "com.atproto.lexicon.schema",
-  "description": "A post representing either an activity or a travel experience",
-  "revision": 1,
+  "id": "at.mapped.post",
   "defs": {
     "main": {
+      "description": "A post representing either an activity or a travel experience",
       "key": "tid",
       "type": "record",
       "record": {
@@ -22,7 +20,7 @@
           "text": {
             "type": "string",
             "description": "Caption or description text for the post",
-            "maxLength": 512
+            "maxLength": 500
           },
           "timestamp": {
             "type": "string",

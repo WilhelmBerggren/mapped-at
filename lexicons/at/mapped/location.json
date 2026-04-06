@@ -1,5 +1,5 @@
 {
-  "id": "at.mapped.test.location",
+  "id": "at.mapped.location",
   "defs": {
     "main": {
       "type": "object",
@@ -10,21 +10,24 @@
       "properties": {
         "name": {
           "type": "string",
+          "maxLength": 50,
           "description": "The name of the location."
         },
         "altitude": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 20
         },
         "latitude": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 20
         },
         "longitude": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 20
         }
       },
       "description": "A physical location in the form of a WGS84 coordinate."
     }
   },
-  "$type": "com.atproto.lexicon.schema",
   "lexicon": 1
 }
