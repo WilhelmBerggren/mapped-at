@@ -1,9 +1,9 @@
 {
-  "client_id": "https://mapped.tngl.io/oauth-client-metadata.json",
+  "client_id": "https://mapped.at/oauth-client-metadata.json",
   "dpop_bound_access_tokens": true,
   "application_type": "web",
   "redirect_uris": [
-    "https://mapped.tngl.io"
+    "https://mapped.at"
   ],
   "grant_types": [
     "authorization_code",
@@ -15,5 +15,5 @@
   "scope": "atproto repo:at.mapped.*",
   "token_endpoint_auth_method": "none",
   "client_name": "mapped.at",
-  "client_uri": "https://mapped.tngl.io"
+  "client_uri": "https://mapped.at"
 }
