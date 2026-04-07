@@ -93,27 +93,25 @@ async function listRecords(collection) {
 // ── fetchServiceData ───────────────────────────────────────────────
 // Fetches trails, locations, activities from the service account and returns
 // URI→record lookup maps plus normalised arrays for public consumption.
-let _servicePromise = null;
+// Uses a build-time snapshot for instant load, then revalidates in background.
+let _cachedServiceData = null;
+let _serviceInflight = null;
+
 export function fetchServiceData() {
-  if (!_servicePromise) _servicePromise = _fetchServiceData();
-  return _servicePromise;
+  if (_cachedServiceData) return Promise.resolve(_cachedServiceData);
+  if (!_serviceInflight) _serviceInflight = _fetchServiceData();
+  return _serviceInflight;
 }
 
-async function _fetchServiceData() {
-  const [trailRecs, locationRecs, activityRecs] = await Promise.all([
-    listRecords('at.mapped.trail'),
-    listRecords('at.mapped.location'),
-    listRecords('at.mapped.activity'),
-  ]);
-
-  // Activity map: uri → { uri, rkey, name }
+// Builds the service data object from raw PDS record arrays.
+// Each record is { uri, value } as returned by com.atproto.repo.listRecords.
+function _buildFromRecs(trailRecs, locationRecs, activityRecs) {
   const activityMap = new Map();
   for (const { uri, value } of activityRecs) {
     const rkey = uri.split('/').pop();
     activityMap.set(uri, { uri, rkey, name: value.name });
   }
 
-  // Location map: uri → { uri, rkey, name, lat, lng }
   const locationMap = new Map();
   for (const { uri, value } of locationRecs) {
     const rkey = uri.split('/').pop();
@@ -125,8 +123,6 @@ async function _fetchServiceData() {
     });
   }
 
-  // Trail map: uri → { uri, rkey, name, activityType, locations, geo }
-  // locations is an array of resolved location objects (used for the filter dropdown).
   const trailMap = new Map();
   for (const { uri, value } of trailRecs) {
     const rkey = uri.split('/').pop();
@@ -150,6 +146,55 @@ async function _fetchServiceData() {
   const activities = [...activityMap.values()];
 
   return { trailMap, locationMap, activityMap, trails, locations, activities };
+}
+
+async function _fetchServiceData() {
+  // Try bundled snapshot first (generated at build time)
+  try {
+    const res = await fetch('/data/service.json');
+    if (res.ok) {
+      const { trails, locations, activities } = await res.json();
+      const data = _buildFromRecs(trails, locations, activities);
+      _cachedServiceData = data;
+      // Revalidate from live PDS in background
+      _revalidateServiceData();
+      return data;
+    }
+  } catch (_) {
+    // 404 on local dev or network error — fall through to live fetch
+  }
+
+  // Live fetch (local dev or first-ever deploy)
+  return _fetchLiveServiceData();
+}
+
+async function _fetchLiveServiceData() {
+  const [trailRecs, locationRecs, activityRecs] = await Promise.all([
+    listRecords('at.mapped.trail'),
+    listRecords('at.mapped.location'),
+    listRecords('at.mapped.activity'),
+  ]);
+  const data = _buildFromRecs(trailRecs, locationRecs, activityRecs);
+  _cachedServiceData = data;
+  return data;
+}
+
+async function _revalidateServiceData() {
+  try {
+    const prev = _cachedServiceData;
+    const fresh = await _fetchLiveServiceData();
+    _serviceInflight = null;
+    if (_serviceDataChanged(prev, fresh)) {
+      document.dispatchEvent(new CustomEvent('mapped:servicedata'));
+    }
+  } catch (_) {
+    // Silently ignore — stale data is fine
+  }
+}
+
+function _serviceDataChanged(prev, next) {
+  if (!prev) return true;
+  return prev.trails.map(t => t.uri).join() !== next.trails.map(t => t.uri).join();
 }
 
 // ── collectPostRefs ────────────────────────────────────────────────
@@ -254,24 +299,67 @@ function _hydratePost(did, rkey, value, author, { trailMap, locationMap, activit
   };
 }
 
+// ── Post cache helpers ─────────────────────────────────────────────
+const POST_CACHE_KEY = 'mapped_cache';
+const POST_CACHE_TTL_MS = 60_000;
+
+function _readPostsCache() {
+  try {
+    const raw = localStorage.getItem(POST_CACHE_KEY);
+    if (!raw) return null;
+    const { posts, cachedAt } = JSON.parse(raw);
+    if (Date.now() - cachedAt > POST_CACHE_TTL_MS) return null;
+    // Revive Date objects (JSON serialises them as strings)
+    return posts.map(p => ({ ...p, timestamp: new Date(p.timestamp) }));
+  } catch (_) {
+    return null;
+  }
+}
+
+function _writePostsCache(posts) {
+  try {
+    localStorage.setItem(POST_CACHE_KEY, JSON.stringify({ posts, cachedAt: Date.now() }));
+  } catch (_) {
+    // localStorage may be unavailable (private browsing, quota exceeded) — ignore
+  }
+}
+
 // ── fetchAll ───────────────────────────────────────────────────────
-// Main entry point. Fetches all mapped.at data and returns normalised arrays.
-// Returns a cached Promise — safe to call from multiple components simultaneously.
-let _promise = null;
+// Main entry point. Returns cached data instantly when available.
+// Revalidates posts in background; dispatches 'mapped:posts' on update.
+let _cachedResult = null;
+let _fetchAllInflight = null;
+
 export function fetchAll() {
-  if (!_promise) _promise = _fetchAll();
-  return _promise;
+  if (_cachedResult) return Promise.resolve(_cachedResult);
+  if (!_fetchAllInflight) _fetchAllInflight = _fetchAll();
+  return _fetchAllInflight;
 }
 
 async function _fetchAll() {
-  // Step 1: Service account data (cached — shared with TrailsList/TabSwitcher)
   const serviceData = await fetchServiceData();
   const { trails, locations, activities } = serviceData;
 
-  // Step 2: Discover posts via basePost backlinks on the mapped.at base post
+  // Serve from localStorage cache if fresh
+  const cached = _readPostsCache();
+  if (cached) {
+    _cachedResult = { trails, locations, activities, posts: cached };
+    _fetchAllInflight = null;
+    _revalidatePosts(serviceData);
+    return _cachedResult;
+  }
+
+  // Cold fetch
+  const posts = await _fetchPosts(serviceData);
+  _writePostsCache(posts);
+  _cachedResult = { trails, locations, activities, posts };
+  return _cachedResult;
+}
+
+// Extracted post-fetching logic (constellation + user PDSs).
+async function _fetchPosts(serviceData) {
   const postRefs = await collectPostRefs();
 
-  // Step 3: Resolve each unique DID (parallel)
   const uniqueDids = [...new Set(postRefs.map(r => r.did))];
   const didInfoMap = new Map();
   await Promise.all(uniqueDids.map(async did => {
@@ -279,17 +367,34 @@ async function _fetchAll() {
     if (info) didInfoMap.set(did, info);
   }));
 
-  // Step 4: Fetch each post record from its author's PDS (parallel)
   const posts = (await Promise.all(postRefs.map(async ({ did, rkey }) => {
     const info = didInfoMap.get(did);
-    if (!info) return null; // DID resolution failed — skip this post
+    if (!info) return null;
     const value = await fetchPostRecord(info.pds, did, rkey);
     if (!value) return null;
     return _hydratePost(did, rkey, value, info.author, serviceData);
   }))).filter(Boolean);
 
-  // Sort posts newest first
   posts.sort((a, b) => b.timestamp - a.timestamp);
+  return posts;
+}
 
-  return { trails, locations, activities, posts };
+async function _revalidatePosts(serviceData) {
+  try {
+    const prevPosts = _cachedResult?.posts ?? [];
+    const posts = await _fetchPosts(serviceData);
+    _writePostsCache(posts);
+    const { trails, locations, activities } = serviceData;
+    _cachedResult = { trails, locations, activities, posts };
+    if (_postsChanged(prevPosts, posts)) {
+      document.dispatchEvent(new CustomEvent('mapped:posts'));
+    }
+  } catch (_) {
+    // Silently ignore — stale data is fine
+  }
+}
+
+function _postsChanged(prev, next) {
+  if (prev.length !== next.length) return true;
+  return prev.some((p, i) => p.uri !== next[i].uri || p.timestamp.getTime() !== next[i].timestamp.getTime());
 }

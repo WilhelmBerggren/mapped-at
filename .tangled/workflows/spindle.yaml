@@ -24,7 +24,7 @@ steps:
     command: |
       export PATH="$HOME/.nix-profile/bin:$PATH"
 
-      echo "This is where a build step would go... if I had one!"
+      bun run scripts/fetch-service-data.mjs
 
   - name: deploy to wisp
     command: |

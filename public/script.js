@@ -515,10 +515,13 @@ class TabSwitcher extends HTMLElement {
   connectedCallback() {
     this._unsubscribe = onRouteChange(route => this._update(route));
     this._render(getRoute());
+    this._onServiceData = () => this._update(getRoute());
+    document.addEventListener('mapped:servicedata', this._onServiceData);
   }
 
   disconnectedCallback() {
     this._unsubscribe?.();
+    document.removeEventListener('mapped:servicedata', this._onServiceData);
   }
 
   _render(route) {
@@ -756,6 +759,13 @@ class TrailsList extends HTMLElement {
 
     const observer = new MutationObserver(() => this._load(shadow));
     observer.observe(this, { attributes: true, attributeFilter: ['data-filter'] });
+
+    this._onServiceData = () => this._load(shadow);
+    document.addEventListener('mapped:servicedata', this._onServiceData);
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener('mapped:servicedata', this._onServiceData);
   }
 
   async _load(shadow) {
@@ -797,6 +807,13 @@ class ActivityFeed extends HTMLElement {
 
     const observer = new MutationObserver(() => this._load(shadow));
     observer.observe(this, { attributes: true, attributeFilter: ['data-filter'] });
+
+    this._onPosts = () => this._load(shadow);
+    document.addEventListener('mapped:posts', this._onPosts);
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener('mapped:posts', this._onPosts);
   }
 
   async _load(shadow) {
