@@ -15,14 +15,11 @@ import {
   XrpcHandleResolver,
 } from '@atcute/identity-resolver';
 import { getRoute, navigate, onRouteChange } from './router.js';
-import { fetchAll, fetchServiceData } from './api.js';
+import metadata from './oauth-client-metadata.json' with { type: 'json' };
 
 // ── ATProto OAuth configuration ───────────────────────────────────
 configureOAuth({
-  metadata: {
-    client_id: 'https://mapped.at/oauth-client-metadata.json',
-    redirect_uri: 'https://mapped.at',
-  },
+  metadata,
   identityResolver: new LocalActorResolver({
     handleResolver: new XrpcHandleResolver({
       serviceUrl: 'https://public.api.bsky.app',
