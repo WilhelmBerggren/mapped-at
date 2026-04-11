@@ -16,7 +16,7 @@ dependencies:
     - pnpm_9
 
 environment:
-  SITE_PATH: "dist"
+  SITE_PATH: "frontend/dist"
   SITE_NAME: "mapped.at"
   WISP_HANDLE: "mapped.at"
 
@@ -24,6 +24,7 @@ steps:
   - name: build site
     command: |
       export PATH="$HOME/.nix-profile/bin:$PATH"
+      cd frontend
       pnpm install
       pnpm run build
 
