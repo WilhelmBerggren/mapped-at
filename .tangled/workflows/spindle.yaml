@@ -9,13 +9,14 @@ dependencies:
   nixpkgs:
     - nodejs
     - coreutils
+    - gnused
     - curl
     - glibc
   github:NixOS/nixpkgs/nixpkgs-unstable:
-    - bun
+    - pnpm_9
 
 environment:
-  SITE_PATH: "public"
+  SITE_PATH: "dist"
   SITE_NAME: "mapped.at"
   WISP_HANDLE: "mapped.at"
 
@@ -23,8 +24,8 @@ steps:
   - name: build site
     command: |
       export PATH="$HOME/.nix-profile/bin:$PATH"
-
-      bun run scripts/fetch-service-data.mjs
+      pnpm install
+      pnpm run build
 
   - name: deploy to wisp
     command: |
