@@ -27,6 +27,11 @@
               "type": "ref",
               "ref": "at.mapped.location"
             }
+          },
+          "contributor": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "DID of the user who contributed this trail"
           }
         },
         "required": [

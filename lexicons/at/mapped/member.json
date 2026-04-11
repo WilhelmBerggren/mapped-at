@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "at.mapped.member",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "description": "A registered mapped.at member. Stored on the service account repo.",
+      "record": {
+        "type": "object",
+        "required": [
+          "did",
+          "joinedAt"
+        ],
+        "properties": {
+          "did": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The member's DID"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "When the member registered"
+          }
+        }
+      }
+    }
+  }
+}

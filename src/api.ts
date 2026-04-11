@@ -9,11 +9,7 @@ import type { OAuthUserAgent } from "@atcute/oauth-browser-client";
 // ── Constants ─────────────────────────────────────────────────────
 const MAPPED_AT_DID = "did:plc:l5m5nuh5cvdatyn5fjxar2sh";
 const MAPPED_AT_PDS = "https://leccinum.us-west.host.bsky.network";
-const MAPPED_AT_BASE_POST_URI =
-  "at://did:plc:l5m5nuh5cvdatyn5fjxar2sh/at.mapped.post/3mitem4c3p727";
-const MAPPED_AT_BASE_POST_CID =
-  "bafyreie4cz5gwb7ogcabmomr4wjkoici7eem5yfctzxdm342zkcq5r4hnq";
-const CONSTELLATION_URL = "https://constellation.microcosm.blue";
+const MAPPED_AT_BACKEND_URL = "https://mapped-at-backend.val.run";
 
 // ── decodePolyline ─────────────────────────────────────────────────
 // Decodes a Google encoded polyline string into a GeoJSON Feature.
@@ -130,6 +126,7 @@ function _buildFromRecs(
   trailRecs: any[],
   locationRecs: any[],
   activityRecs: any[],
+  memberRecs: any[],
 ) {
   const activityMap = new Map();
   for (const { uri, cid, value } of activityRecs) {
@@ -172,42 +169,38 @@ function _buildFromRecs(
   const trails = [...trailMap.values()];
   const locations = [...locationMap.values()];
   const activities = [...activityMap.values()];
+  const memberDids = new Set<string>(
+    memberRecs.map((r: any) => r.value?.did).filter(Boolean),
+  );
 
-  return { trailMap, locationMap, activityMap, trails, locations, activities };
+  return {
+    trailMap,
+    locationMap,
+    activityMap,
+    trails,
+    locations,
+    activities,
+    memberDids,
+  };
 }
 
 async function _fetchLiveServiceData() {
-  const [trailRecs, locationRecs, activityRecs] = await Promise.all([
-    listRecords("at.mapped.trail"),
-    listRecords("at.mapped.location"),
-    listRecords("at.mapped.activity"),
-  ]);
-  const data = _buildFromRecs(trailRecs, locationRecs, activityRecs);
+  const [trailRecs, locationRecs, activityRecs, memberRecs] = await Promise.all(
+    [
+      listRecords("at.mapped.trail"),
+      listRecords("at.mapped.location"),
+      listRecords("at.mapped.activity"),
+      listRecords("at.mapped.member"),
+    ],
+  );
+  const data = _buildFromRecs(
+    trailRecs,
+    locationRecs,
+    activityRecs,
+    memberRecs,
+  );
   _cachedServiceData = data;
   return data;
-}
-
-
-// ── collectPostRefs ────────────────────────────────────────────────
-// Discovers all user posts that reference the mapped.at base post via basePost.
-// Returns an array of { did, rkey } unique post references.
-async function collectPostRefs() {
-  const url =
-    `${CONSTELLATION_URL}/xrpc/blue.microcosm.links.getBacklinks` +
-    `?subject=${encodeURIComponent(MAPPED_AT_BASE_POST_URI)}&source=at.mapped.post:basePost.uri&limit=100`;
-  const res = await fetch(url);
-  if (!res.ok) return [];
-  const links = (await res.json()).records ?? [];
-
-  const seen = new Set();
-  const refs = [];
-  for (const { did, rkey } of links) {
-    const uri = `at://${did}/at.mapped.post/${rkey}`;
-    if (seen.has(uri)) continue;
-    seen.add(uri);
-    refs.push({ did, rkey });
-  }
-  return refs;
 }
 
 // ── DID resolver ───────────────────────────────────────────────────
@@ -248,28 +241,96 @@ async function resolveDidInfo(did: Parameters<typeof _didResolver.resolve>[0]) {
 }
 
 export async function fetchPds(did: string): Promise<string | null> {
-  const info = await resolveDidInfo(did as Parameters<typeof _didResolver.resolve>[0]);
+  const info = await resolveDidInfo(
+    did as Parameters<typeof _didResolver.resolve>[0],
+  );
   return info?.pds ?? null;
 }
 
-// ── fetchPostRecord ────────────────────────────────────────────────
-// Fetches a single at.mapped.post record from its author's PDS.
-// Returns the raw record value, or null on failure.
-async function fetchPostRecord(pds: string, did: string, rkey: string) {
+// ── createProfile ──────────────────────────────────────────────────
+// Creates an at.mapped.profile singleton in the user's repo (if absent),
+// then registers the user with the backend so a member record is written
+// to the service account. Safe to call on every login — both are idempotent.
+async function _profileExists(pds: string, did: string): Promise<boolean> {
   try {
-    const url =
-      `${pds}/xrpc/com.atproto.repo.getRecord` +
-      `?repo=${encodeURIComponent(did)}&collection=at.mapped.post&rkey=${rkey}`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    return ((await res.json()).value as Post) ?? null;
-  } catch (err) {
-    console.warn(
-      `fetchPostRecord failed for at://${did}/at.mapped.post/${rkey}:`,
-      err,
+    const res = await fetch(
+      `${pds}/xrpc/com.atproto.repo.getRecord?` +
+        `repo=${encodeURIComponent(did)}&collection=at.mapped.profile&rkey=self`,
     );
-    return null;
+    return res.ok;
+  } catch {
+    return false;
   }
+}
+
+export async function createProfile(
+  agent: OAuthUserAgent,
+  { did, pds }: { did: string; pds: string },
+): Promise<void> {
+  const exists = await _profileExists(pds, did);
+
+  if (!exists) {
+    const rpc = new Client<
+      {},
+      {
+        "com.atproto.repo.createRecord": {
+          input: {
+            repo: string;
+            collection: string;
+            rkey: string;
+            record: unknown;
+          };
+        };
+      }
+    >({ handler: agent });
+    await ok(
+      rpc.post("com.atproto.repo.createRecord", {
+        input: {
+          repo: did,
+          rkey: "self",
+          collection: "at.mapped.profile",
+          record: {
+            createdAt: new Date().toISOString(),
+          },
+        },
+        as: "json",
+      }),
+    );
+  }
+  setTimeout(() => {
+    // Register with backend — idempotent, non-blocking
+    fetch(`${MAPPED_AT_BACKEND_URL}/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ did }),
+    }).catch((err) => console.warn("Registration backend call failed:", err));
+  }, 500);
+}
+
+// ── submitTrail ────────────────────────────────────────────────────
+// Submits a new trail to the service account via the backend.
+// Returns the service account's { uri, cid } for use in createPost.
+export async function submitTrail(
+  did: string,
+  trail: {
+    name: string;
+    polyline?: string;
+    activityType?: { uri: string; cid: string };
+    locations?: { uri: string; cid: string }[];
+  },
+): Promise<{ uri: string; cid: string }> {
+  const res = await fetch(`${MAPPED_AT_BACKEND_URL}/submit-trail`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ did, trail }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(
+      (err as { error?: string }).error ?? "Trail submission failed",
+    );
+  }
+  return res.json();
 }
 
 export type Post = {
@@ -336,26 +397,25 @@ function _hydratePost(
 const POST_CACHE_KEY = "mapped_cache";
 const POST_CACHE_TTL_MS = 60_000;
 
-function _readPostsCache() {
+function _readPostsCache(did: string) {
   try {
-    const raw = localStorage.getItem(POST_CACHE_KEY);
+    const raw = localStorage.getItem(`${POST_CACHE_KEY}_${did}`);
     if (!raw) return null;
     const { posts, cachedAt } = JSON.parse(raw) as {
       posts: Post[];
       cachedAt: number;
     };
     if (Date.now() - cachedAt > POST_CACHE_TTL_MS) return null;
-    // Revive Date objects (JSON serialises them as strings)
-    return posts; //posts.map((p) => ({ ...p, timestamp: new Date(p.timestamp) }));
+    return posts;
   } catch (_) {
     return null;
   }
 }
 
-function _writePostsCache(posts: Post[]) {
+function _writePostsCache(did: string, posts: Post[]) {
   try {
     localStorage.setItem(
-      POST_CACHE_KEY,
+      `${POST_CACHE_KEY}_${did}`,
       JSON.stringify({ posts, cachedAt: Date.now() }),
     );
   } catch (_) {
@@ -364,85 +424,156 @@ function _writePostsCache(posts: Post[]) {
 }
 
 // ── fetchAll ───────────────────────────────────────────────────────
-// Main entry point. Returns cached data instantly when available.
-// Revalidates posts in background; dispatches 'mapped:posts' on update.
-let _cachedResult: {
-  trails: any;
-  locations: any;
-  activities: any;
-  posts: Post[];
-} | null = null;
-let _fetchAllInflight: Promise<{
-  trails: any;
-  locations: any;
-  activities: any;
-  posts: Post[];
-}> | null = null;
+// Returns posts for the logged-in user based on their follow graph.
+// When called without opts (logged-out), returns service data with empty posts.
+const _cachedResults = new Map<
+  string,
+  { trails: any; locations: any; activities: any; posts: Post[] }
+>();
+const _fetchAllInflights = new Map<
+  string,
+  Promise<{ trails: any; locations: any; activities: any; posts: Post[] }>
+>();
 
-export function fetchAll() {
-  if (_cachedResult) return Promise.resolve(_cachedResult);
-  if (!_fetchAllInflight) _fetchAllInflight = _fetchAll();
-  return _fetchAllInflight;
+export function fetchAll(opts?: { did?: string; pds?: string }) {
+  const did = opts?.did;
+  const pds = opts?.pds ?? "";
+
+  if (!did) {
+    return fetchServiceData().then(({ trails, locations, activities }) => ({
+      trails,
+      locations,
+      activities,
+      posts: [] as Post[],
+    }));
+  }
+
+  const cached = _cachedResults.get(did);
+  if (cached) return Promise.resolve(cached);
+
+  const inflight = _fetchAllInflights.get(did);
+  if (inflight) return inflight;
+
+  const promise = _fetchAll(did, pds);
+  _fetchAllInflights.set(did, promise);
+  return promise;
 }
 
-async function _fetchAll() {
+async function _fetchAll(did: string, pds: string) {
   const serviceData = await fetchServiceData();
   const { trails, locations, activities } = serviceData;
 
   // Serve from localStorage cache if fresh
-  const cached = _readPostsCache();
+  const cached = _readPostsCache(did);
   if (cached) {
-    _cachedResult = { trails, locations, activities, posts: cached };
-    _fetchAllInflight = null;
-    _revalidatePosts(serviceData);
-    return _cachedResult;
+    const result = { trails, locations, activities, posts: cached };
+    _cachedResults.set(did, result);
+    _fetchAllInflights.delete(did);
+    _revalidatePosts(serviceData, did, pds);
+    return result;
   }
 
   // Cold fetch
-  const posts = await _fetchPosts(serviceData);
-  _writePostsCache(posts);
-  _cachedResult = { trails, locations, activities, posts };
-  return _cachedResult;
+  const posts = await _fetchPosts(serviceData, did, pds);
+  _writePostsCache(did, posts);
+  const result = { trails, locations, activities, posts };
+  _cachedResults.set(did, result);
+  _fetchAllInflights.delete(did);
+  return result;
 }
 
-// Extracted post-fetching logic (constellation + user PDSs).
-async function _fetchPosts(serviceData: ReturnType<typeof _buildFromRecs>) {
-  const postRefs = await collectPostRefs();
+// Fetches the DIDs that `did` follows, from their PDS.
+// Only retrieves the first 100 follows (no pagination — sufficient for MVP).
+async function getFollows(did: string, pds: string): Promise<string[]> {
+  try {
+    const url =
+      `${pds}/xrpc/com.atproto.repo.listRecords` +
+      `?repo=${encodeURIComponent(did)}&collection=app.bsky.graph.follow&limit=100`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const { records } = await res.json();
+    return (records ?? [])
+      .map((r: any) => r.value?.subject)
+      .filter((s: unknown): s is string => typeof s === "string");
+  } catch {
+    return [];
+  }
+}
 
-  const uniqueDids = [...new Set(postRefs.map((r) => r.did))];
-  const didInfoMap = new Map();
+// Lists all at.mapped.post records for a user from their PDS.
+async function listUserPosts(pds: string, did: string): Promise<any[]> {
+  try {
+    const url =
+      `${pds}/xrpc/com.atproto.repo.listRecords` +
+      `?repo=${encodeURIComponent(did)}&collection=at.mapped.post&limit=100`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    return (await res.json()).records ?? [];
+  } catch {
+    return [];
+  }
+}
+
+async function _fetchPosts(
+  serviceData: ReturnType<typeof _buildFromRecs>,
+  loggedInDid: string,
+  loggedInPds: string,
+) {
+  // Get who the logged-in user follows
+  const followedDids = await getFollows(loggedInDid, loggedInPds);
+
+  // Keep only follows who are mapped.at members
+  const memberFollows = followedDids.filter((did) =>
+    serviceData.memberDids.has(did),
+  );
+
+  // Resolve DID info (author + PDS) for each member-follow in parallel
+  const didInfoMap = new Map<string, { author: any; pds: string }>();
   await Promise.all(
-    uniqueDids.map(async (did) => {
-      const info = await resolveDidInfo(did);
+    memberFollows.map(async (did) => {
+      const info = await resolveDidInfo(
+        did as Parameters<typeof _didResolver.resolve>[0],
+      );
       if (info) didInfoMap.set(did, info);
     }),
   );
 
-  const posts = (
+  // Fetch all posts from each member-follow in parallel
+  const allPosts = (
     await Promise.all(
-      postRefs.map(async ({ did, rkey }) => {
+      memberFollows.map(async (did) => {
         const info = didInfoMap.get(did);
-        if (!info) return null;
-        const value = await fetchPostRecord(info.pds, did, rkey);
-        if (!value) return null;
-        return _hydratePost(did, rkey, value, info.author, serviceData, info.pds);
+        if (!info) return [];
+        const records = await listUserPosts(info.pds, did);
+        return records.map((r: any) =>
+          _hydratePost(
+            did,
+            r.uri.split("/").pop()!,
+            r.value,
+            info.author,
+            serviceData,
+            info.pds,
+          ),
+        );
       }),
     )
-  ).filter((p): p is Post => p !== null);
+  ).flat();
 
-  posts.sort((a, b) => b!.timestamp - a!.timestamp);
-  return posts;
+  allPosts.sort((a, b) => b.timestamp - a.timestamp);
+  return allPosts;
 }
 
 async function _revalidatePosts(
   serviceData: ReturnType<typeof _buildFromRecs>,
+  did: string,
+  pds: string,
 ) {
   try {
-    const prevPosts = _cachedResult?.posts ?? [];
-    const posts = await _fetchPosts(serviceData);
-    _writePostsCache(posts);
+    const prevPosts = _cachedResults.get(did)?.posts ?? [];
+    const posts = await _fetchPosts(serviceData, did, pds);
+    _writePostsCache(did, posts);
     const { trails, locations, activities } = serviceData;
-    _cachedResult = { trails, locations, activities, posts };
+    _cachedResults.set(did, { trails, locations, activities, posts });
     if (_postsChanged(prevPosts, posts)) {
       document.dispatchEvent(new CustomEvent("mapped:posts"));
     }
@@ -475,13 +606,13 @@ async function uploadBlob(agent: OAuthUserAgent, file: File): Promise<BlobRef> {
       };
     }
   >({ handler: agent });
-  const result = await ok(
+  const result = (await ok(
     rpc.post("com.atproto.repo.uploadBlob", {
       input: file,
       headers: { "Content-Type": file.type },
       as: "json",
-    })
-  ) as unknown as { blob: BlobRef };
+    }),
+  )) as unknown as { blob: BlobRef };
   return result.blob;
 }
 
@@ -522,7 +653,9 @@ export async function createPost(
   // Upload images in parallel before creating the record
   let imageRefs: Array<{ image: BlobRef; alt?: string }> | undefined;
   if (images && images.length > 0) {
-    const blobRefs = await Promise.all(images.map(({ file }) => uploadBlob(agent, file)));
+    const blobRefs = await Promise.all(
+      images.map(({ file }) => uploadBlob(agent, file)),
+    );
     imageRefs = blobRefs.map((image, i) => ({
       image,
       ...(images[i].alt ? { alt: images[i].alt } : {}),
@@ -548,7 +681,6 @@ export async function createPost(
     timestamp: string;
     activity: { uri: string; cid: string };
     trail: { uri: string; cid: string };
-    basePost: { uri: string; cid: string };
     images?: Array<{ image: BlobRef; alt?: string }>;
     stats?: { distance?: number; duration?: number; elevation?: number };
   } = {
@@ -556,12 +688,12 @@ export async function createPost(
     timestamp: new Date().toISOString(),
     activity: { uri: activityEntry.uri, cid: activityEntry.cid },
     trail: { uri: trailEntry.uri, cid: trailEntry.cid },
-    basePost: { uri: MAPPED_AT_BASE_POST_URI, cid: MAPPED_AT_BASE_POST_CID },
   };
   if (title) record.title = title;
   if (text) record.text = text;
   if (imageRefs) record.images = imageRefs;
-  if (stats && Object.values(stats).some((v) => v !== undefined)) record.stats = stats;
+  if (stats && Object.values(stats).some((v) => v !== undefined))
+    record.stats = stats;
 
   const res = (await ok(
     rpc.post("com.atproto.repo.createRecord", {
@@ -574,10 +706,11 @@ export async function createPost(
   const author = { handle, initials: toInitials(handle) };
 
   // Optimistic update: prepend to in-memory cache
-  if (_cachedResult) {
-    const post = _hydratePost(did, rkey, record, author, _cachedResult, pds);
-    _cachedResult.posts.unshift(post);
-    _writePostsCache(_cachedResult.posts);
+  const cached = _cachedResults.get(did);
+  if (cached) {
+    const post = _hydratePost(did, rkey, record, author, cached, pds);
+    cached.posts.unshift(post);
+    _writePostsCache(did, cached.posts);
     document.dispatchEvent(new CustomEvent("mapped:posts"));
   }
 }

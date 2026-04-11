@@ -42,11 +42,6 @@
             "ref": "com.atproto.repo.strongRef",
             "description": "Reference to a trail record with route geometry"
           },
-          "basePost": {
-            "type": "ref",
-            "ref": "com.atproto.repo.strongRef",
-            "description": "Reference to another post that this post is based on (e.g. a travel post based on an activity post)"
-          },
           "images": {
             "type": "array",
             "description": "Optional images attached to the post",

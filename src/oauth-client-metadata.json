@@ -12,7 +12,7 @@
   "response_types": [
     "code"
   ],
-  "scope": "atproto blob:*/* repo:at.mapped.post repo:at.mapped.activity repo:at.mapped.location repo:at.mapped.trail",
+  "scope": "atproto blob:*/* repo:at.mapped.post repo:at.mapped.activity repo:at.mapped.location repo:at.mapped.trail repo:at.mapped.profile",
   "token_endpoint_auth_method": "none",
   "client_name": "mapped.at",
   "client_uri": "https://mapped.at"

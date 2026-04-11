@@ -57,10 +57,19 @@ export class ActivityFeed extends LitElement {
   private async _load() {
     this._loading = true;
     this._error = false;
-    this._loggedIn = !!localStorage.getItem("atproto-did");
+    const did = localStorage.getItem("atproto-did") ?? undefined;
+    const pds = localStorage.getItem("atproto-pds") ?? undefined;
+    this._loggedIn = !!did;
+
+    if (!did) {
+      this._posts = [];
+      this._loading = false;
+      return;
+    }
+
     let data;
     try {
-      data = await fetchAll();
+      data = await fetchAll({ did, pds });
     } catch {
       this._loading = false;
       this._error = true;
@@ -83,9 +92,18 @@ export class ActivityFeed extends LitElement {
         </div>
       `;
     }
+    if (!this._loggedIn) {
+      return html`
+        <div class="feed">
+          <p style="text-align:center;color:#999;padding:32px">
+            Sign in to see posts from people you follow.
+          </p>
+        </div>
+      `;
+    }
     return html`
       <div class="feed">
-        ${this._loggedIn ? html`<compose-card></compose-card>` : ""}
+        <compose-card></compose-card>
         ${this._posts.map(
           (post) => html`<activity-card .post=${post}></activity-card>`,
         )}

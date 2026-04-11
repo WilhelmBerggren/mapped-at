@@ -8,6 +8,7 @@ import {
   OAuthUserAgent,
 } from "@atcute/oauth-browser-client";
 import metadata from "../oauth-client-metadata.json" with { type: "json" };
+import { createProfile, fetchPds } from "../api.ts";
 
 @customElement("atproto-login")
 export class AtprotoLogin extends LitElement {
@@ -222,6 +223,7 @@ export class AtprotoLogin extends LitElement {
     }
     localStorage.removeItem("atproto-did");
     localStorage.removeItem("atproto-handle");
+    localStorage.removeItem("atproto-pds");
     this._handle = null;
     this._dispatchAuthChange();
   }
@@ -239,6 +241,17 @@ export class AtprotoLogin extends LitElement {
         localStorage.setItem("atproto-did", did);
         localStorage.setItem("atproto-handle", handle);
         this._handle = handle;
+
+        // Resolve PDS, store it, then create profile + register (non-blocking)
+        fetchPds(did).then((pds) => {
+          if (!pds) return;
+          localStorage.setItem("atproto-pds", pds);
+          const agent = new OAuthUserAgent(session);
+          createProfile(agent, { did, pds }).catch((err) =>
+            console.warn("createProfile failed:", err),
+          );
+        });
+
         this._dispatchAuthChange();
       } catch (err: any) {
         await this.updateComplete;
