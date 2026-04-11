@@ -19,7 +19,10 @@ import metadata from './oauth-client-metadata.json' with { type: 'json' };
 
 // ── ATProto OAuth configuration ───────────────────────────────────
 configureOAuth({
-  metadata,
+  metadata: {
+    redirect_uri: metadata.redirect_uris[0],
+    ...metadata,
+  },
   identityResolver: new LocalActorResolver({
     handleResolver: new XrpcHandleResolver({
       serviceUrl: 'https://public.api.bsky.app',
