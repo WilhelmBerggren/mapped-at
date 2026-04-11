@@ -15,10 +15,6 @@ const SERVICE_ACCOUNT_DID = Deno.env.get("MAPPED_AT_DID") ?? "";
 export function handler(req: Request) {
   const url = new URL(req.url);
 
-  if (req.method === "GET") {
-    return Response.json({ ok: true });
-  }
-
   if (req.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }

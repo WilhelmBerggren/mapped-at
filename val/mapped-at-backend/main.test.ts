@@ -1,5 +1,5 @@
-import { assertEquals } from "jsr:@std/assert";
-import { handler } from "./backend.ts";
+import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { handler } from "./main.ts";
 
 // ── Routing ───────────────────────────────────────────────────────────────────
 
