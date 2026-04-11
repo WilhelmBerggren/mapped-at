@@ -1,7 +1,7 @@
 import { LitElement, html, css } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { getSession, OAuthUserAgent } from "@atcute/oauth-browser-client";
-import { fetchServiceData, createPost } from "../api.ts";
+import { fetchServiceData, fetchPds, createPost } from "../api.ts";
 import { getColorForString } from "../utils.ts";
 import { sharedStyles } from "./shared-styles.ts";
 
@@ -69,6 +69,44 @@ export class ComposeCard extends LitElement {
         color: #c0392b;
         flex: 1;
       }
+      .stats-row {
+        display: flex;
+        gap: 8px;
+      }
+      .stats-row label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        flex: 1;
+        font-size: 11px;
+        color: var(--color-text-secondary);
+      }
+      .stats-row input {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .image-previews {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .image-preview-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: 80px;
+      }
+      .image-preview-item img {
+        width: 80px;
+        height: 60px;
+        object-fit: cover;
+        border-radius: 4px;
+        border: 1px solid var(--color-border);
+      }
+      .image-preview-item input {
+        font-size: 11px;
+        padding: 2px 4px;
+      }
       .compose-submit {
         padding: 8px 16px;
         background: var(--color-accent-green);
@@ -96,6 +134,8 @@ export class ComposeCard extends LitElement {
   @state() private _errorMessage = "";
   @state() private _activityType = "";
   @state() private _trail = "";
+  @state() private _images: Array<{ file: File; alt: string; previewUrl: string }> = [];
+  @state() private _userPds: string | null = null;
 
   connectedCallback() {
     super.connectedCallback();
@@ -106,6 +146,29 @@ export class ComposeCard extends LitElement {
       .catch(() => {
         this._errorMessage = "Failed to load activities.";
       });
+
+    const did = localStorage.getItem("atproto-did");
+    if (did) {
+      fetchPds(did).then((pds) => {
+        this._userPds = pds;
+      });
+    }
+  }
+
+  private _onFileChange(e: Event) {
+    const input = e.target as HTMLInputElement;
+    for (const img of this._images) URL.revokeObjectURL(img.previewUrl);
+    this._images = Array.from(input.files ?? []).map((file) => ({
+      file,
+      alt: "",
+      previewUrl: URL.createObjectURL(file),
+    }));
+  }
+
+  private _onAltChange(index: number, value: string) {
+    this._images = this._images.map((img, i) =>
+      i === index ? { ...img, alt: value } : img
+    );
   }
 
   private async _handleSubmit(e: Event) {
@@ -115,6 +178,14 @@ export class ComposeCard extends LitElement {
     const form = e.target as HTMLFormElement;
     const titleInput = form.querySelector<HTMLInputElement>('[name="title"]');
     const textInput = form.querySelector<HTMLTextAreaElement>('[name="text"]');
+    const distanceKm = parseFloat(form.querySelector<HTMLInputElement>('[name="distance"]')?.value ?? "");
+    const durationMin = parseFloat(form.querySelector<HTMLInputElement>('[name="duration"]')?.value ?? "");
+    const elevationM = parseFloat(form.querySelector<HTMLInputElement>('[name="elevation"]')?.value ?? "");
+    const stats = {
+      distance: !isNaN(distanceKm) && distanceKm > 0 ? Math.round(distanceKm * 1000) : undefined,
+      duration: !isNaN(durationMin) && durationMin > 0 ? Math.round(durationMin * 60) : undefined,
+      elevation: !isNaN(elevationM) && elevationM !== 0 ? Math.round(elevationM) : undefined,
+    };
 
     this._submitting = true;
     this._errorMessage = "";
@@ -128,18 +199,31 @@ export class ComposeCard extends LitElement {
       const activityEntry = this._serviceData.activityMap.get(this._activityType);
       const trailEntry = this._serviceData.trailMap.get(this._trail);
 
+      if (!this._userPds) {
+        this._errorMessage = "Could not determine your PDS. Please try again.";
+        return;
+      }
+
       await createPost(agent, {
         did,
         handle,
+        pds: this._userPds,
         activityEntry,
         trailEntry,
         title: titleInput?.value.trim() || undefined,
         text: textInput?.value.trim() || undefined,
+        images: this._images.length > 0
+          ? this._images.map(({ file, alt }) => ({ file, alt: alt || undefined }))
+          : undefined,
+        stats: Object.values(stats).some((v) => v !== undefined) ? stats : undefined,
       });
+
+      for (const img of this._images) URL.revokeObjectURL(img.previewUrl);
 
       form.reset();
       this._activityType = "";
       this._trail = "";
+      this._images = [];
     } catch (err: any) {
       this._errorMessage = err.description ?? err.message ?? "Failed to post. Please try again.";
     } finally {
@@ -218,6 +302,49 @@ export class ComposeCard extends LitElement {
             rows="3"
             ?disabled=${this._submitting}
           ></textarea>
+          <div class="stats-row">
+            <label>
+              Distance (km)
+              <input name="distance" type="number" min="0" step="0.1" placeholder="0.0" ?disabled=${this._submitting} />
+            </label>
+            <label>
+              Duration (min)
+              <input name="duration" type="number" min="0" step="1" placeholder="0" ?disabled=${this._submitting} />
+            </label>
+            <label>
+              Elevation (m)
+              <input name="elevation" type="number" step="1" placeholder="0" ?disabled=${this._submitting} />
+            </label>
+          </div>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            ?disabled=${this._submitting}
+            @change=${this._onFileChange}
+          />
+          ${this._images.length > 0
+            ? html`
+                <div class="image-previews">
+                  ${this._images.map(
+                    (img, i) => html`
+                      <div class="image-preview-item">
+                        <img src="${img.previewUrl}" alt="${img.alt}" />
+                        <input
+                          type="text"
+                          placeholder="Alt text"
+                          maxlength="1000"
+                          .value=${img.alt}
+                          @input=${(e: Event) =>
+                            this._onAltChange(i, (e.target as HTMLInputElement).value)}
+                          ?disabled=${this._submitting}
+                        />
+                      </div>
+                    `
+                  )}
+                </div>
+              `
+            : ""}
           <div class="compose-footer">
             ${this._errorMessage
               ? html`<p class="compose-error-msg">${this._errorMessage}</p>`

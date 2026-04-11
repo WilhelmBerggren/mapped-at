@@ -247,6 +247,11 @@ async function resolveDidInfo(did: Parameters<typeof _didResolver.resolve>[0]) {
   }
 }
 
+export async function fetchPds(did: string): Promise<string | null> {
+  const info = await resolveDidInfo(did as Parameters<typeof _didResolver.resolve>[0]);
+  return info?.pds ?? null;
+}
+
 // ── fetchPostRecord ────────────────────────────────────────────────
 // Fetches a single at.mapped.post record from its author's PDS.
 // Returns the raw record value, or null on failure.
@@ -270,6 +275,7 @@ async function fetchPostRecord(pds: string, did: string, rkey: string) {
 export type Post = {
   uri: string;
   rkey: string;
+  pds: string;
   author: any;
   title: string | null;
   text: string | null;
@@ -282,6 +288,7 @@ export type Post = {
     duration?: number;
     elevation?: number;
   } | null;
+  images: Array<{ image: BlobRef; alt?: string }> | null;
 };
 
 // ── _hydratePost ───────────────────────────────────────────────────
@@ -296,6 +303,7 @@ function _hydratePost(
     locations,
     activities,
   }: { trails: any; locations: any; activities: any },
+  pds: string,
 ): Post {
   const uri = `at://${did}/at.mapped.post/${rkey}`;
   const activityType = value.activity?.uri
@@ -311,6 +319,7 @@ function _hydratePost(
   return {
     uri,
     rkey,
+    pds,
     author,
     title: value.title ?? null,
     text: value.text ?? null,
@@ -319,6 +328,7 @@ function _hydratePost(
     location,
     trail,
     stats: normaliseStats(value.stats ?? null),
+    images: value.images ?? null,
   };
 }
 
@@ -415,7 +425,7 @@ async function _fetchPosts(serviceData: ReturnType<typeof _buildFromRecs>) {
         if (!info) return null;
         const value = await fetchPostRecord(info.pds, did, rkey);
         if (!value) return null;
-        return _hydratePost(did, rkey, value, info.author, serviceData);
+        return _hydratePost(did, rkey, value, info.author, serviceData, info.pds);
       }),
     )
   ).filter((p): p is Post => p !== null);
@@ -448,6 +458,33 @@ function _postsChanged(prev: Post[], next: Post[]) {
   );
 }
 
+export type BlobRef = {
+  $type: "blob";
+  ref: { $link: string };
+  mimeType: string;
+  size: number;
+};
+
+// ── uploadBlob ────────────────────────────────────────────────────
+async function uploadBlob(agent: OAuthUserAgent, file: File): Promise<BlobRef> {
+  const rpc = new Client<
+    {},
+    {
+      "com.atproto.repo.uploadBlob": {
+        input: Blob;
+      };
+    }
+  >({ handler: agent });
+  const result = await ok(
+    rpc.post("com.atproto.repo.uploadBlob", {
+      input: file,
+      headers: { "Content-Type": file.type },
+      as: "json",
+    })
+  ) as unknown as { blob: BlobRef };
+  return result.blob;
+}
+
 // ── createPost ────────────────────────────────────────────────────
 // Writes an at.mapped.post record to the user's PDS and optimistically
 // prepends it to the feed cache.
@@ -463,19 +500,34 @@ export async function createPost(
   {
     did,
     handle,
+    pds,
     activityEntry,
     trailEntry,
     title,
     text,
+    images,
+    stats,
   }: {
     did: string;
     handle: string;
+    pds: string;
     activityEntry: { uri: string; cid: string; name: string };
     trailEntry: { uri: string; cid: string; name: string };
     title?: string;
     text?: string;
+    images?: { file: File; alt?: string }[];
+    stats?: { distance?: number; duration?: number; elevation?: number };
   },
 ) {
+  // Upload images in parallel before creating the record
+  let imageRefs: Array<{ image: BlobRef; alt?: string }> | undefined;
+  if (images && images.length > 0) {
+    const blobRefs = await Promise.all(images.map(({ file }) => uploadBlob(agent, file)));
+    imageRefs = blobRefs.map((image, i) => ({
+      image,
+      ...(images[i].alt ? { alt: images[i].alt } : {}),
+    }));
+  }
   const rpc = new Client<
     {},
     {
@@ -497,6 +549,8 @@ export async function createPost(
     activity: { uri: string; cid: string };
     trail: { uri: string; cid: string };
     basePost: { uri: string; cid: string };
+    images?: Array<{ image: BlobRef; alt?: string }>;
+    stats?: { distance?: number; duration?: number; elevation?: number };
   } = {
     $type: "at.mapped.post",
     timestamp: new Date().toISOString(),
@@ -506,6 +560,8 @@ export async function createPost(
   };
   if (title) record.title = title;
   if (text) record.text = text;
+  if (imageRefs) record.images = imageRefs;
+  if (stats && Object.values(stats).some((v) => v !== undefined)) record.stats = stats;
 
   const res = (await ok(
     rpc.post("com.atproto.repo.createRecord", {
@@ -519,7 +575,7 @@ export async function createPost(
 
   // Optimistic update: prepend to in-memory cache
   if (_cachedResult) {
-    const post = _hydratePost(did, rkey, record, author, _cachedResult);
+    const post = _hydratePost(did, rkey, record, author, _cachedResult, pds);
     _cachedResult.posts.unshift(post);
     _writePostsCache(_cachedResult.posts);
     document.dispatchEvent(new CustomEvent("mapped:posts"));

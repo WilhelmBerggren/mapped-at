@@ -46,7 +46,55 @@
             "type": "ref",
             "ref": "com.atproto.repo.strongRef",
             "description": "Reference to another post that this post is based on (e.g. a travel post based on an activity post)"
+          },
+          "images": {
+            "type": "array",
+            "description": "Optional images attached to the post",
+            "items": {
+              "type": "ref",
+              "ref": "#image"
+            }
+          },
+          "stats": {
+            "type": "ref",
+            "ref": "#stats",
+            "description": "Optional activity statistics"
           }
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "distance": {
+          "type": "integer",
+          "description": "Distance in metres",
+          "minimum": 0
+        },
+        "duration": {
+          "type": "integer",
+          "description": "Duration in seconds",
+          "minimum": 0
+        },
+        "elevation": {
+          "type": "integer",
+          "description": "Elevation gain in metres"
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "required": ["image"],
+      "properties": {
+        "image": {
+          "type": "blob",
+          "accept": ["image/*"],
+          "description": "The image blob"
+        },
+        "alt": {
+          "type": "string",
+          "description": "Alt text for accessibility",
+          "maxLength": 1000
         }
       }
     }

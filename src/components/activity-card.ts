@@ -42,9 +42,12 @@ export class ActivityCard extends LitElement {
         font-weight: 500;
         color: var(--color-text-secondary);
       }
-      .activity-map {
-        height: 140px;
-        width: 100%;
+      .gallery-map {
+        height: 160px;
+        width: 240px;
+        flex-shrink: 0;
+        border-radius: 6px;
+        overflow: hidden;
       }
       .activity-title {
         padding: 0 16px 12px;
@@ -89,11 +92,46 @@ export class ActivityCard extends LitElement {
         font-size: 11px;
         color: var(--color-text-secondary);
       }
+      .gallery {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        padding: 0 16px 12px;
+      }
+      .gallery img {
+        height: 160px;
+        width: auto;
+        max-width: 240px;
+        border-radius: 6px;
+        object-fit: cover;
+        flex-shrink: 0;
+      }
     `,
   ];
 
   @property({ attribute: false }) post!: Post;
   @property({ type: Boolean }) hideLink = false;
+
+  private _renderGallery() {
+    const { images, uri, pds, trail, activityType } = this.post;
+    const hasMap = activityType !== null && !!trail?.geo;
+    const hasImages = images && images.length > 0;
+    if (!hasMap && !hasImages) return html``;
+    const did = uri.split("/")[2];
+    return html`
+      <div class="gallery">
+        ${hasMap ? html`<div class="activity-map gallery-map"></div>` : ""}
+        ${(images ?? []).map(
+          ({ image, alt }) => html`
+            <img
+              src="${pds}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(did)}&cid=${encodeURIComponent(image.ref.$link)}"
+              alt="${alt ?? ""}"
+            />
+          `
+        )}
+      </div>
+    `;
+  }
 
   firstUpdated() {
     if (this.post?.activityType !== null && this.post?.trail) {
@@ -137,7 +175,7 @@ export class ActivityCard extends LitElement {
           <div class="distance">${post.stats?.distance ?? "—"} <span>km</span></div>
         </div>
         <div class="activity-title">${title}</div>
-        <div class="activity-map"></div>
+        ${this._renderGallery()}
         <div class="card-body">
           ${post.text ? html`<p class="caption">${post.text}</p>` : ""}
           <div class="stats">
@@ -167,6 +205,7 @@ export class ActivityCard extends LitElement {
             <div class="travel-cover-title">${post.title ?? "Travel"}</div>
           </div>
         </div>
+        ${this._renderGallery()}
         <div class="card-body">
           <div class="travel-author">
             <div class="avatar" style="background:${avatarColor}">${post.author.initials}</div>
