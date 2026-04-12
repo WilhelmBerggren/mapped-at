@@ -129,12 +129,18 @@ export class ComposeCard extends LitElement {
     `,
   ];
 
-  @state() private _serviceData: Awaited<ReturnType<typeof fetchServiceData>> | null = null;
+  @state() private _serviceData: Awaited<
+    ReturnType<typeof fetchServiceData>
+  > | null = null;
   @state() private _submitting = false;
   @state() private _errorMessage = "";
   @state() private _activityType = "";
   @state() private _trail = "";
-  @state() private _images: Array<{ file: File; alt: string; previewUrl: string }> = [];
+  @state() private _images: Array<{
+    file: File;
+    alt: string;
+    previewUrl: string;
+  }> = [];
   @state() private _userPds: string | null = null;
 
   connectedCallback() {
@@ -167,7 +173,7 @@ export class ComposeCard extends LitElement {
 
   private _onAltChange(index: number, value: string) {
     this._images = this._images.map((img, i) =>
-      i === index ? { ...img, alt: value } : img
+      i === index ? { ...img, alt: value } : img,
     );
   }
 
@@ -178,29 +184,52 @@ export class ComposeCard extends LitElement {
     const form = e.target as HTMLFormElement;
     const titleInput = form.querySelector<HTMLInputElement>('[name="title"]');
     const textInput = form.querySelector<HTMLTextAreaElement>('[name="text"]');
-    const distanceKm = parseFloat(form.querySelector<HTMLInputElement>('[name="distance"]')?.value ?? "");
-    const durationMin = parseFloat(form.querySelector<HTMLInputElement>('[name="duration"]')?.value ?? "");
-    const elevationM = parseFloat(form.querySelector<HTMLInputElement>('[name="elevation"]')?.value ?? "");
+    const distanceKm = parseFloat(
+      form.querySelector<HTMLInputElement>('[name="distance"]')?.value ?? "",
+    );
+    const durationMin = parseFloat(
+      form.querySelector<HTMLInputElement>('[name="duration"]')?.value ?? "",
+    );
+    const elevationM = parseFloat(
+      form.querySelector<HTMLInputElement>('[name="elevation"]')?.value ?? "",
+    );
     const stats = {
-      distance: !isNaN(distanceKm) && distanceKm > 0 ? Math.round(distanceKm * 1000) : undefined,
-      duration: !isNaN(durationMin) && durationMin > 0 ? Math.round(durationMin * 60) : undefined,
-      elevation: !isNaN(elevationM) && elevationM !== 0 ? Math.round(elevationM) : undefined,
+      distance:
+        !isNaN(distanceKm) && distanceKm > 0
+          ? Math.round(distanceKm * 1000)
+          : undefined,
+      duration:
+        !isNaN(durationMin) && durationMin > 0
+          ? Math.round(durationMin * 60)
+          : undefined,
+      elevation:
+        !isNaN(elevationM) && elevationM !== 0
+          ? Math.round(elevationM)
+          : undefined,
     };
 
     this._submitting = true;
     this._errorMessage = "";
 
     try {
-      const did = localStorage.getItem("atproto-did")! as `did:${string}:${string}`;
+      const did = localStorage.getItem(
+        "atproto-did",
+      )! as `did:${string}:${string}`;
       const handle = localStorage.getItem("atproto-handle") ?? did;
       const session = await getSession(did, { allowStale: false });
       const agent = new OAuthUserAgent(session);
 
-      const activityEntry = this._serviceData.activityMap.get(this._activityType);
+      const activityEntry = this._serviceData.activityMap.get(
+        this._activityType,
+      );
       const trailEntry = this._serviceData.trailMap.get(this._trail);
 
       if (!this._userPds) {
         this._errorMessage = "Could not determine your PDS. Please try again.";
+        return;
+      }
+      if (!activityEntry || !trailEntry) {
+        this._errorMessage = "Could not find selected activity or trail.";
         return;
       }
 
@@ -212,10 +241,16 @@ export class ComposeCard extends LitElement {
         trailEntry,
         title: titleInput?.value.trim() || undefined,
         text: textInput?.value.trim() || undefined,
-        images: this._images.length > 0
-          ? this._images.map(({ file, alt }) => ({ file, alt: alt || undefined }))
+        images:
+          this._images.length > 0
+            ? this._images.map(({ file, alt }) => ({
+                file,
+                alt: alt || undefined,
+              }))
+            : undefined,
+        stats: Object.values(stats).some((v) => v !== undefined)
+          ? stats
           : undefined,
-        stats: Object.values(stats).some((v) => v !== undefined) ? stats : undefined,
       });
 
       for (const img of this._images) URL.revokeObjectURL(img.previewUrl);
@@ -225,7 +260,8 @@ export class ComposeCard extends LitElement {
       this._trail = "";
       this._images = [];
     } catch (err: any) {
-      this._errorMessage = err.description ?? err.message ?? "Failed to post. Please try again.";
+      this._errorMessage =
+        err.description ?? err.message ?? "Failed to post. Please try again.";
     } finally {
       this._submitting = false;
     }
@@ -255,19 +291,24 @@ export class ComposeCard extends LitElement {
       .slice(0, 2)
       .map((p) => (p[0] ?? "").toUpperCase())
       .join("");
-    const submitDisabled = !this._activityType || !this._trail || this._submitting;
+    const submitDisabled =
+      !this._activityType || !this._trail || this._submitting;
 
     return html`
       <div class="card">
         <form class="compose-form" @submit=${this._handleSubmit}>
           <div class="compose-top-row">
-            <div class="avatar" style="background:${avatarColor}">${initials}</div>
+            <div class="avatar" style="background:${avatarColor}">
+              ${initials}
+            </div>
             <div class="compose-selects">
               <select
                 name="activityType"
                 required
                 .value=${this._activityType}
-                @change=${(e: Event) => { this._activityType = (e.target as HTMLSelectElement).value; }}
+                @change=${(e: Event) => {
+                  this._activityType = (e.target as HTMLSelectElement).value;
+                }}
               >
                 <option value="">Select type…</option>
                 ${this._serviceData.activities.map(
@@ -278,7 +319,9 @@ export class ComposeCard extends LitElement {
                 name="trail"
                 required
                 .value=${this._trail}
-                @change=${(e: Event) => { this._trail = (e.target as HTMLSelectElement).value; }}
+                @change=${(e: Event) => {
+                  this._trail = (e.target as HTMLSelectElement).value;
+                }}
               >
                 <option value="">Select trail…</option>
                 ${this._serviceData.trails.map(
@@ -305,15 +348,35 @@ export class ComposeCard extends LitElement {
           <div class="stats-row">
             <label>
               Distance (km)
-              <input name="distance" type="number" min="0" step="0.1" placeholder="0.0" ?disabled=${this._submitting} />
+              <input
+                name="distance"
+                type="number"
+                min="0"
+                step="0.1"
+                placeholder="0.0"
+                ?disabled=${this._submitting}
+              />
             </label>
             <label>
               Duration (min)
-              <input name="duration" type="number" min="0" step="1" placeholder="0" ?disabled=${this._submitting} />
+              <input
+                name="duration"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="0"
+                ?disabled=${this._submitting}
+              />
             </label>
             <label>
               Elevation (m)
-              <input name="elevation" type="number" step="1" placeholder="0" ?disabled=${this._submitting} />
+              <input
+                name="elevation"
+                type="number"
+                step="1"
+                placeholder="0"
+                ?disabled=${this._submitting}
+              />
             </label>
           </div>
           <input
@@ -336,11 +399,14 @@ export class ComposeCard extends LitElement {
                           maxlength="1000"
                           .value=${img.alt}
                           @input=${(e: Event) =>
-                            this._onAltChange(i, (e.target as HTMLInputElement).value)}
+                            this._onAltChange(
+                              i,
+                              (e.target as HTMLInputElement).value,
+                            )}
                           ?disabled=${this._submitting}
                         />
                       </div>
-                    `
+                    `,
                   )}
                 </div>
               `
@@ -349,7 +415,11 @@ export class ComposeCard extends LitElement {
             ${this._errorMessage
               ? html`<p class="compose-error-msg">${this._errorMessage}</p>`
               : ""}
-            <button type="submit" class="compose-submit" ?disabled=${submitDisabled}>
+            <button
+              type="submit"
+              class="compose-submit"
+              ?disabled=${submitDisabled}
+            >
               ${this._submitting ? "Posting…" : "Post activity"}
             </button>
           </div>

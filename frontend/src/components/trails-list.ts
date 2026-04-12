@@ -45,7 +45,10 @@ export class TrailsList extends LitElement {
   }
 
   updated(changedProperties: Map<string, unknown>) {
-    if (changedProperties.has("filter") && changedProperties.get("filter") !== undefined) {
+    if (
+      changedProperties.has("filter") &&
+      changedProperties.get("filter") !== undefined
+    ) {
       this._load();
     }
   }

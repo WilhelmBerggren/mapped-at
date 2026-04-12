@@ -14,14 +14,14 @@ import "./components/atproto-login.ts";
 import "./components/about-view.ts";
 import "./components/app-nav.ts";
 import "./components/app-root.ts";
-import "./components/activity-card.ts";
+import "./components/post-card.ts";
 import "./components/trail-card.ts";
 import "./components/tab-switcher.ts";
 import "./components/post-detail.ts";
 import "./components/trail-detail.ts";
 import "./components/trails-list.ts";
 import "./components/compose-card.ts";
-import "./components/activity-feed.ts";
+import "./components/post-feed.ts";
 
 // ── ATProto OAuth configuration ───────────────────────────────────
 configureOAuth({

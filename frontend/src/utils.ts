@@ -1,6 +1,39 @@
-import type { Post } from "./api.ts";
+export function decodePolyline(encoded: string) {
+  const coords = [];
+  let index = 0,
+    lat = 0,
+    lng = 0;
+  while (index < encoded.length) {
+    let b,
+      shift = 0,
+      result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    lat += result & 1 ? ~(result >> 1) : result >> 1;
 
-// ── Time formatting ───────────────────────────────────────────────
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    lng += result & 1 ? ~(result >> 1) : result >> 1;
+
+    coords.push([lat / 1e5, lng / 1e5]);
+  }
+  return {
+    type: "Feature",
+    geometry: {
+      type: "LineString",
+      coordinates: coords.map(([la, lo]) => [lo, la]),
+    },
+  } as const;
+}
+
 export function relativeTime(date: number) {
   const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   const diffSeconds = (date - Date.now()) / 1000;
@@ -20,7 +53,6 @@ export function relativeTime(date: number) {
   return "just now";
 }
 
-// ── Duration formatting ───────────────────────────────────────────
 export function formatDuration(minutes: number | null) {
   if (!minutes || minutes <= 0) return "—";
   const hours = Math.floor(minutes / 60);
@@ -39,7 +71,6 @@ export function getColorForString(str: string | null) {
   return `hsl(${hue}, 65%, 50%)`;
 }
 
-// ── Activity pill config ──────────────────────────────────────────
 const PILL_CONFIG = {
   Hiking: { cls: "pill-green" },
   Running: { cls: "pill-green" },
@@ -55,14 +86,6 @@ export function getPillConfig(activityName: string) {
   );
 }
 
-// ── Post filtering ────────────────────────────────────────────────
-export function filterPosts(posts: Post[], filter: string) {
-  if (filter === "all") return posts;
-  if (filter === "other") return posts.filter((p) => p.activityType === null);
-  return posts.filter((p) => p.activityType?.name?.toLowerCase() === filter);
-}
-
-// ── Skeleton card HTML ────────────────────────────────────────────
 export function skeletonCards(n: number) {
   return Array.from(
     { length: n },

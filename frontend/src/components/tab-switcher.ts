@@ -92,7 +92,9 @@ export class TabSwitcher extends LitElement {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath fill='%23999' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
         background-position: right 12px center;
-        transition: color 0.2s ease, border-color 0.2s ease;
+        transition:
+          color 0.2s ease,
+          border-color 0.2s ease;
       }
 
       .filter-row select:focus {
@@ -104,7 +106,8 @@ export class TabSwitcher extends LitElement {
   ];
 
   @state() private _route: Route = getRoute();
-  @state() private _locations: Array<{ rkey: string; name: string | null }> = [];
+  @state() private _locations: Array<{ rkey: string; name: string | null }> =
+    [];
   @state() private _filterOptions: Array<{ value: string; label: string }> = [];
 
   private _unsubscribe: (() => void) | null = null;

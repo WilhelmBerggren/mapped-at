@@ -1,9 +1,9 @@
 import { LitElement, html, css } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { fetchAll, type Post } from "../api.ts";
-import { filterPosts, skeletonCards } from "../utils.ts";
+import { skeletonCards } from "../utils.ts";
 import { sharedStyles } from "./shared-styles.ts";
+import type { PostRecord } from "../api.ts";
 
 @customElement("activity-feed")
 export class ActivityFeed extends LitElement {
@@ -23,7 +23,7 @@ export class ActivityFeed extends LitElement {
 
   @property({ attribute: "data-filter" }) filter = "all";
 
-  @state() private _posts: Post[] = [];
+  @state() private _posts: PostRecord[] = [];
   @state() private _loading = true;
   @state() private _error = false;
   @state() private _loggedIn = false;
@@ -58,7 +58,6 @@ export class ActivityFeed extends LitElement {
     this._loading = true;
     this._error = false;
     const did = localStorage.getItem("atproto-did") ?? undefined;
-    const pds = localStorage.getItem("atproto-pds") ?? undefined;
     this._loggedIn = !!did;
 
     if (!did) {
@@ -67,15 +66,15 @@ export class ActivityFeed extends LitElement {
       return;
     }
 
-    let data;
-    try {
-      data = await fetchAll({ did, pds });
-    } catch {
-      this._loading = false;
-      this._error = true;
-      return;
-    }
-    this._posts = filterPosts(data.posts, this.filter);
+    // let data;
+    // try {
+    //   data = await fetchAll({ did, pds });
+    // } catch {
+    //   this._loading = false;
+    //   this._error = true;
+    //   return;
+    // }
+    // this._posts = filterPosts(data.posts, this.filter);
     this._loading = false;
   }
 
